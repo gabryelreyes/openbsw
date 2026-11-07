@@ -106,6 +106,11 @@ Note that attaching gdb to a running core resets it,
 so registers and memory only show meaningful values once the core has been started again
 (e.g. after ``continue`` stopped at a breakpoint).
 
+Keep the FS26 system basis chip in debug mode for gdb sessions (jumper J1 in its default
+position 1-2, see :ref:`s32k344evb_overview`). In normal mode the FS26 enforces its watchdog
+window and resets a halted core through RSTB, which breaks the gdb session and requires a restart
+of the gdb server.
+
 Flash and reset the board on command-line
 -----------------------------------------
 

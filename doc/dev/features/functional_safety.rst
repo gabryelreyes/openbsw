@@ -39,7 +39,9 @@ The platform specific safety modules (watchdog, MPU, ROM check, safe IO and safe
 ported to the S32K3XX platform. The S32K344EVB reference application only provides a
 ``SafetyManager`` in ``executables/referenceApp/platforms/s32k344evb/safety/safeLifecycle`` and
 runs with ``PLATFORM_SUPPORT_WATCHDOG``, ``PLATFORM_SUPPORT_MPU`` and
-``PLATFORM_SUPPORT_ROM_CHECK`` switched off.
+``PLATFORM_SUPPORT_ROM_CHECK`` switched off. The S32K344EVB does have an external watchdog: the
+FS26 safety system basis chip of the board, serviced from ``SafetyManager::cyclic()`` through the
+``bspFs26`` library when ``PLATFORM_SUPPORT_SBC_WATCHDOG`` is on (see :ref:`s32k344evb_overview`).
 
 Code Partition
 --------------
