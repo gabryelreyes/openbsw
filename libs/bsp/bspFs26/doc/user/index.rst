@@ -38,3 +38,17 @@ Fs26Watchdog
    from the safety cycle, ``prepareReset()`` before an orderly reset.
  - ``getState()`` reports ``NORMAL``, ``DEBUG``, ``DEGRADED`` or ``FAILED``;
    ``getDiagnostics()`` the counters and flags for the console command.
+
+Fs26Command
+-----------
+ - The console command group ``fs26``:
+
+.. csv-table::
+   :header: "Command", "Description"
+   :widths: 25, 60
+
+   "fs26 id", "Print the device id (family, device id, watchdog type)"
+   "fs26 state", "Print the watchdog state, the mode flags and the last FS_STATES value"
+   "fs26 stats", "Print the refresh, counter and link statistics"
+   "fs26 rd <addr>", "Read a register, e.g. ``fs26 rd 0x57`` for FS_STATES"
+   "fs26 wr <addr> <value>", "Write a register; INIT_FS registers and the answer register are rejected"

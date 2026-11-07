@@ -37,6 +37,8 @@ the FS26.
 - ``fs26::Fs26Watchdog`` implements the challenger watchdog on top of
   ``Fs26Device``. All timing is external: the board calls ``refresh()`` from
   its safety cycle at the rate the configured window requires.
+- ``fs26::Fs26Command`` provides the console command group ``fs26`` (see the
+  user documentation).
 
 Watchdog state machine
 ----------------------

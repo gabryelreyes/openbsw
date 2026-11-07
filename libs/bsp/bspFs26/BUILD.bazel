@@ -16,11 +16,13 @@ cc_library(
     name = "bsp_fs26",
     srcs = [
         "src/fs26/Frame.cpp",
+        "src/fs26/Fs26Command.cpp",
         "src/fs26/Fs26Device.cpp",
         "src/fs26/Fs26Watchdog.cpp",
     ],
     hdrs = [
         "include/fs26/Frame.h",
+        "include/fs26/Fs26Command.h",
         "include/fs26/Fs26Device.h",
         "include/fs26/Fs26Registers.h",
         "include/fs26/Fs26Watchdog.h",
@@ -28,6 +30,7 @@ cc_library(
     ],
     strip_include_prefix = "include",
     visibility = ["//visibility:public"],
+    deps = ["//libs/bsw/util"],
 )
 
 cc_test(
@@ -35,6 +38,7 @@ cc_test(
     srcs = [
         "test/include/FakeSpi.h",
         "test/src/FrameTest.cpp",
+        "test/src/Fs26CommandTest.cpp",
         "test/src/Fs26DeviceTest.cpp",
         "test/src/Fs26WatchdogTest.cpp",
     ],
