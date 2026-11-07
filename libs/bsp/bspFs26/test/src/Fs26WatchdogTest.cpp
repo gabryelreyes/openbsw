@@ -430,6 +430,19 @@ TEST_F(Fs26WatchdogTest, prepareResetReturnsTheDeviceToInitFs)
     EXPECT_EQ(State::NORMAL, next.getState());
 }
 
+TEST_F(Fs26WatchdogTest, prepareResetGivesUpAfterABoundedPoll)
+{
+    ASSERT_TRUE(watchdog.init(INIT_CONFIG, CONFIG));
+    spi.ignoreGotoInit       = true;
+    uint32_t const transfers = spi.transfers;
+    EXPECT_FALSE(watchdog.prepareReset());
+    EXPECT_EQ(1U, spi.gotoInits);
+    EXPECT_FALSE(watchdog.getDiagnostics().gotoInitDone);
+    EXPECT_TRUE(watchdog.getDiagnostics().resetPrepared);
+    // refresh (2 frames) + GOTO_INIT + the bounded FS_STATES polls
+    EXPECT_EQ(transfers + 3U + 20U, spi.transfers);
+}
+
 TEST_F(Fs26WatchdogTest, prepareResetReportsAMissingInitFs)
 {
     ASSERT_TRUE(watchdog.init(INIT_CONFIG, CONFIG));

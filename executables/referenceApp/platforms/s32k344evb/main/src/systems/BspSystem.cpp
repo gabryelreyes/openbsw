@@ -44,6 +44,10 @@ void BspSystem::shutdown()
 #ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
     // The shared safety system does not call into the board on shutdown, so
     // the FS26 is returned to INIT_FS from here. Refreshes stop afterwards.
+    // This runs in the BSP task while the safety task keeps calling
+    // refresh(): that is safe because the safety task has the higher
+    // priority and never blocks inside a refresh, so it either completes a
+    // refresh before this call proceeds or sees the prepared flag.
     (void)_staticBsp.getSbcWatchdog().prepareReset();
 #endif
     transitionDone();

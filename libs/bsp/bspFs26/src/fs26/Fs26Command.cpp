@@ -23,7 +23,8 @@ COMMAND_GROUP_COMMAND(1U, "id", "Print the device id")
 COMMAND_GROUP_COMMAND(2U, "state", "Print the watchdog state")
 COMMAND_GROUP_COMMAND(3U, "stats", "Print the watchdog and link statistics")
 COMMAND_GROUP_COMMAND(4U, "rd", "Read a register: rd <addr>")
-COMMAND_GROUP_COMMAND(5U, "wr", "Write a register: wr <addr> <value>")
+COMMAND_GROUP_COMMAND(
+    5U, "wr", "Write a register (not INIT_FS/answer; the driver does not track it)")
 DEFINE_COMMAND_GROUP_GET_INFO_END;
 
 Fs26Command::Fs26Command(Fs26Watchdog const& watchdog, ISpi& spi)
@@ -125,8 +126,8 @@ void Fs26Command::executeCommand(CommandContext& context, uint8_t const idx)
         case 4U: // "rd"
         {
             uint32_t const address = context.scanIntToken<uint32_t>();
-            static_cast<void>(
-                context.check(reg::isValidAddress(static_cast<uint8_t>(address & 0xFFU))));
+            static_cast<void>(context.check(
+                (address <= 0xFFU) && reg::isValidAddress(static_cast<uint8_t>(address))));
             if (!context.checkEol())
             {
                 break;
@@ -155,8 +156,9 @@ void Fs26Command::executeCommand(CommandContext& context, uint8_t const idx)
             // The INIT_FS registers belong to the boot configuration and the
             // answer register to the watchdog: both are off limits here.
             static_cast<void>(context.check(
-                reg::isValidAddress(address8) && (!reg::isInitRegister(address8))
-                && (address8 != reg::FS_WD_ANSWER) && (value <= 0xFFFFU)));
+                (address <= 0xFFU) && reg::isValidAddress(address8)
+                && (!reg::isInitRegister(address8)) && (address8 != reg::FS_WD_ANSWER)
+                && (value <= 0xFFFFU)));
             if (!context.checkEol())
             {
                 break;

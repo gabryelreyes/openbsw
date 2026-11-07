@@ -33,6 +33,14 @@ namespace bsp
  * constant (the driver writes FS_STATES.EXIT_DBG_MODE at init) or by opening
  * J1 at the next power-up. With the window enforced a halted core is reset
  * by the FS26 through RSTB within the watchdog period.
+ *
+ * Before enabling this on a build, verify the boot timing: the first refresh
+ * in StaticBsp::init() closes INIT_FS and starts the 16 ms window, and the
+ * next refresh only comes from the safety task once lifecycle level 1 runs.
+ * That gap must fit the open part of the window (or the first refresh has to
+ * move into the safety cycle, which the 256 ms INIT_FS window allows). An
+ * MCU-only reset that bypasses the orderly shutdown leaves the window
+ * running while the MCU boots and ends in FS26 resets after its error limit.
  */
 constexpr bool SBC_EXIT_DEBUG_MODE = false;
 

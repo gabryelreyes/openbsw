@@ -101,6 +101,7 @@ TEST_F(Fs26CommandTest, rdReadsARegister)
     EXPECT_EQ("reg 0x57 = 0x2009 (status 0x40)\r\n", run("rd 0x57"));
     EXPECT_EQ("reg 0x00 = 0x01c6 (status 0x40)\r\n", run("rd 0"));
     EXPECT_EQ("", run("rd 0x30", ICommand::Result::BAD_VALUE));
+    EXPECT_EQ("", run("rd 0x100", ICommand::Result::BAD_VALUE));
     EXPECT_EQ("", run("rd 0x57 1", ICommand::Result::UNEXPECTED_TOKEN));
     spi.failTransfersRemaining = 1U;
     EXPECT_EQ("reg 0x57 read failed\r\n", run("rd 0x57"));

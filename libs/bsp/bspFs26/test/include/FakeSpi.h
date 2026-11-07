@@ -93,7 +93,7 @@ public:
 
     // ---- model state -------------------------------------------------------
 
-    uint16_t regs[0x60];
+    uint16_t regs[0x80]; // indexed by the 7-bit frame address
     uint16_t fsState       = fsStates::INIT_FS;
     bool debugMode         = false;
     bool regCorrupt        = false;
@@ -114,6 +114,7 @@ public:
     uint32_t corruptResponsesRemaining = 0U;
     uint32_t corruptDelay              = 0U;    // responses left intact before corrupting
     bool windowClosed                  = false; // every refresh is a timing error
+    bool ignoreGotoInit                = false; // GOTO_INIT does not change the state
 
     // ---- observation -------------------------------------------------------
 
@@ -228,7 +229,10 @@ private:
                 if ((data & safeIos1::GOTO_INIT) != 0U)
                 {
                     ++gotoInits;
-                    fsState = fsStates::INIT_FS;
+                    if (!ignoreGotoInit)
+                    {
+                        fsState = fsStates::INIT_FS;
+                    }
                 }
                 regs[address] &= static_cast<uint16_t>(~(data & safeIos1::RSTB_EVENT));
                 break;

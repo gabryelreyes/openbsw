@@ -24,7 +24,8 @@ namespace safety
  * reported once and left to the FS26.
  *
  * The object only holds report flags, zero-initialized and written from
- * cyclic() only, so it can live in protected safety RAM.
+ * cyclic() only, so it can be placed in protected safety RAM once the board
+ * has one.
  */
 class SafeSbc
 {

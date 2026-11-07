@@ -12,7 +12,12 @@
 
 namespace
 {
-uint32_t const TIMEOUT = 100000U;
+// Poll bound per frame. A 32-bit frame takes 64 us at the slowest SCK the
+// driver is meant for (0.5 MHz) and one poll iteration a few core cycles, so
+// this is a generous multiple of the frame time while keeping the time a
+// caller may spend with interrupts suspended on a dead link in the
+// sub-millisecond range.
+uint32_t const POLL_LIMIT = 10000U;
 
 uint8_t const MAX_PCS         = 3U;
 uint8_t const MIN_FRAME_BITS  = 8U;
@@ -38,8 +43,9 @@ namespace bsp
 uint8_t Lpspi::cyclesForNs(uint32_t const ns, uint32_t const clockHz)
 {
     // cycles = ns * clock / 1e9, rounded up, with the clock in whole MHz so
-    // the product fits into 32 bits. The CCR delay fields count (n + 1)
-    // cycles, hence the decrement.
+    // the product fits into 32 bits. The delay fields count at least (n + 1)
+    // cycles of the (prescaled) clock, hence the decrement; with a prescaler
+    // the delays only get longer than requested.
     uint32_t const cycles = divideUp(ns * divideUp(clockHz, HZ_PER_MHZ), NS_PER_US);
     uint32_t const field  = (cycles > 0U) ? (cycles - 1U) : 0U;
     return static_cast<uint8_t>((field > MAX_DELAY) ? MAX_DELAY : field);
@@ -50,7 +56,8 @@ bool Lpspi::init(Config const& config)
     _instance = nullptr;
     if ((config.instance == nullptr) || (config.pcs > MAX_PCS)
         || (config.frameBits < MIN_FRAME_BITS) || (config.frameBits > MAX_FRAME_BITS)
-        || (config.sckHz == 0U) || (config.functionalClockHz == 0U))
+        || (config.sckHz == 0U) || (config.functionalClockHz == 0U)
+        || (config.sckHz > (config.functionalClockHz / 2U)))
     {
         return false;
     }
@@ -142,7 +149,7 @@ bool Lpspi::transfer(uint32_t const tx, uint32_t& rx)
     lpspi.TDR = tx;
 
     bool received = false;
-    for (uint32_t timeout = TIMEOUT; timeout > 0U; --timeout)
+    for (uint32_t timeout = POLL_LIMIT; timeout > 0U; --timeout)
     {
         if ((lpspi.SR & LPSPI_SR_RDF_MASK) != 0U)
         {
@@ -159,16 +166,23 @@ bool Lpspi::transfer(uint32_t const tx, uint32_t& rx)
     rx = lpspi.RDR;
 
     // Wait for the transfer to complete (PCS deasserted) before returning so
-    // consecutive frames respect the configured PCS idle time.
-    for (uint32_t timeout = TIMEOUT; timeout > 0U; --timeout)
+    // consecutive frames respect the configured PCS idle time. A frame that
+    // never completes is treated like a lost one.
+    bool completed = false;
+    for (uint32_t timeout = POLL_LIMIT; timeout > 0U; --timeout)
     {
         if ((lpspi.SR & LPSPI_SR_TCF_MASK) != 0U)
         {
+            completed = true;
             break;
         }
     }
     lpspi.SR = LPSPI_SR_TCF_MASK;
-    return true;
+    if (!completed)
+    {
+        lpspi.CR = lpspi.CR | LPSPI_CR_RTF_MASK | LPSPI_CR_RRF_MASK;
+    }
+    return completed;
 }
 
 } // namespace bsp

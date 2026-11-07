@@ -82,9 +82,9 @@ public:
         bool releaseFs0b;
         /** Good refreshes required before the release is attempted (WD_RFR_LIMIT + 1). */
         uint8_t goodRefreshesBeforeRelease;
-        /** Consecutive failed refreshes after which the state becomes FAILED. */
+        /** Consecutive failed refreshes after which the state becomes FAILED (0: the first). */
         uint8_t maxConsecutiveFailures;
-        /** Refreshes between two reads of the device counters and flags. */
+        /** Refreshes between two reads of the device counters and flags (0: every refresh). */
         uint8_t checkInterval;
     };
 
@@ -134,6 +134,9 @@ public:
      * Returns the device to INIT_FS before an orderly reset so the next boot
      * finds it there and can configure it again: one refresh, GOTO_INIT, then
      * a bounded poll of FS_STATES. Refreshes are no-ops afterwards.
+     * May be called from a context other than refresh() only if that
+     * context cannot interrupt a running refresh() (lower priority); the
+     * state is not otherwise protected.
      * \return true if the device reported INIT_FS
      */
     bool prepareReset();
