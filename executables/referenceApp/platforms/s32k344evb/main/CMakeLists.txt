@@ -34,6 +34,10 @@ target_link_libraries(
             startUp
     PUBLIC bspInputManager bspOutputManager)
 
+if (PLATFORM_SUPPORT_MPU)
+    target_link_libraries(main PRIVATE safeMemory)
+endif ()
+
 if (BUILD_TARGET_RTOS STREQUAL "FREERTOS")
     target_link_libraries(main PRIVATE freeRtosCm7SysTick)
     add_library(osHooks src/osHooks/freertos/osHooks.cpp)

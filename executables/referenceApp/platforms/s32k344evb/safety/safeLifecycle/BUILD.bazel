@@ -26,6 +26,7 @@ cc_library(
         "include/safeLifecycle/SafetyManager.h",
     ],
     implementation_deps = [
+        "//bazel/config/features:feature_defines",
         "//executables/referenceApp/safety/safeSupervisor:safe_supervisor",
         "//libs/safety/safeUtils:safe_utils",
     ] + select({

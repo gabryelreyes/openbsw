@@ -26,6 +26,11 @@
 #include <lifecycle/LifecycleManager.h>
 #include <safeSupervisor/SafeSupervisor.h>
 
+#ifdef PLATFORM_SUPPORT_MPU
+#include <safeMemory/MemoryProtection.h>
+#include <safeMemory/SafetyShell.h>
+#endif
+
 extern void app_main();
 
 extern "C"
@@ -122,7 +127,17 @@ namespace systems
 
 int main()
 {
+#ifdef PLATFORM_SUPPORT_MPU
+    /* The MPU is configured before anything writes to the protected RAM: the
+     * supervisor lives there and is constructed inside the safety shell. */
+    ::safety::MemoryProtection::init();
+    {
+        ::safety::SafetyShell const safetyShell;
+        ::safety::safeSupervisorConstructor.construct();
+    }
+#else
     ::safety::safeSupervisorConstructor.construct();
+#endif
     ::platform::staticBsp.init();
     app_main(); // entry point for the generic part
     return (1); // we never reach this point

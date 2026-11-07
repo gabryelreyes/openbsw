@@ -94,7 +94,12 @@ cc_library(
         "//platforms/s32k3xx/3rdparty/freertos_cm7_sysTick:freertos_cm7_sys_tick",
         "//platforms/s32k3xx/bsp/bspClock:bsp_clock",
         "//platforms/s32k3xx/bsp/bspMcu:bsp_mcu",
-    ],
+    ] + select({
+        "//bazel/config/features:mpu_enabled": [
+            "//executables/referenceApp/platforms/s32k344evb/safety/safeMemory:safe_memory",
+        ],
+        "//conditions:default": [],
+    }),
     strip_include_prefix = "include",
     target_compatible_with = ["//bazel/platform/constraints/soc:s32k344"],
     visibility = ["//visibility:public"],
