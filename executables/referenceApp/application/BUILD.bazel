@@ -521,6 +521,7 @@ cc_binary(
         "//executables/referenceApp/platforms/s32k344evb/main",
         "//executables/referenceApp/platforms/s32k344evb/safety/safeLifecycle:safe_lifecycle",
         "//executables/referenceApp/safety/safeWatchdog:safe_watchdog",
+        "//executables/referenceApp/safety/safeWatchdog:watchdog_support",
         "//libs/3rdparty/etl",
         "//libs/3rdparty/freeRtos:freertos",
         "//libs/3rdparty/printf",
