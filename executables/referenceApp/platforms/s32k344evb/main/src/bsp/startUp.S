@@ -17,9 +17,10 @@
     .arch armv7e-m
 
 /* Vector table: 16 system exceptions + 213 external interrupts (see
- * NUMBER_OF_INT_VECTORS in S32K344_COMMON.h).
+ * NUMBER_OF_INT_VECTORS in S32K344_COMMON.h). The fault handlers are
+ * implemented in os/isr/isr_sys.cpp.
  * TODO: name the peripheral interrupt handlers as they get implemented (LPUART,
- * ...), and route the fault exceptions to the hardFaultHandler module. */
+ * ...). */
     .section .isr_vector, "a"
     .align 2
     .globl __isr_vector
@@ -27,10 +28,10 @@ __isr_vector:
     .long   __StackTop                                      /* Top of Stack */
     .long   Reset_Handler                                   /* Reset Handler */
     .long   DefaultISR                                      /* NMI Handler */
-    .long   DefaultISR                                      /* Hard Fault Handler */
-    .long   DefaultISR                                      /* MPU Fault Handler */
-    .long   DefaultISR                                      /* Bus Fault Handler */
-    .long   DefaultISR                                      /* Usage Fault Handler */
+    .long   HardFault_Handler                               /* Hard Fault Handler */
+    .long   MemManage_Handler                               /* MPU Fault Handler */
+    .long   BusFault_Handler                                /* Bus Fault Handler */
+    .long   UsageFault_Handler                              /* Usage Fault Handler */
     .long   0                                               /* Reserved */
     .long   0                                               /* Reserved */
     .long   0                                               /* Reserved */

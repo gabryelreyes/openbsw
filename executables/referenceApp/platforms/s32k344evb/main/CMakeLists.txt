@@ -2,9 +2,12 @@ add_library(startUpAsm OBJECT src/bsp/bootHeader.S src/bsp/startUp.S)
 
 set_target_properties(startUpAsm PROPERTIES COMPILE_WARNING_AS_ERROR OFF)
 
-add_library(startUp "$<TARGET_OBJECTS:startUpAsm>" src/os/isr/isr_can.cpp)
+add_library(startUp "$<TARGET_OBJECTS:startUpAsm>" src/os/isr/isr_can.cpp
+                    src/os/isr/isr_sys.cpp)
 
 set_target_properties(startUp PROPERTIES LINKER_LANGUAGE CXX)
+
+target_link_libraries(startUp PRIVATE bspMcu etl)
 
 add_library(main src/lifecycle/StaticBsp.cpp src/systems/BspSystem.cpp
                  src/systems/CanSystem.cpp src/main.cpp)
