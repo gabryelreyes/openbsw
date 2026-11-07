@@ -19,7 +19,8 @@ uint32_t const MC_ME_INVERTED_KEY = 0xA50FU;
 
 // MC_ME PRTN0 COFB block assignments (see S32K3xx Reference Manual, MC_ME):
 // request n is the peripheral in slot n of AIPS_0 (0x40000000 + n * 0x4000).
-uint32_t const PRTN0_COFB1_REQ41_ADC1 = (1U << 9);
+uint32_t const PRTN0_COFB1_REQ35_EMIOS1 = (1U << 3);
+uint32_t const PRTN0_COFB1_REQ41_ADC1   = (1U << 9);
 
 // MC_ME PRTN1 COFB block assignments (see S32K3xx Reference Manual, MC_ME):
 // request n is the peripheral in slot n of AIPS_1 (0x40200000 + n * 0x4000).
@@ -69,7 +70,7 @@ void mcMeCommitPartition1(uint32_t const volatile& statusRegister, uint32_t cons
 
 /**
  * Commits a PRTN0 COFB clock enable change and waits until the hardware
- * process has completed.
+ * process has completed for all blocks in \p mask.
  */
 void mcMeCommitPartition0(uint32_t const volatile& statusRegister, uint32_t const mask)
 {
@@ -80,7 +81,7 @@ void mcMeCommitPartition0(uint32_t const volatile& statusRegister, uint32_t cons
 
     for (uint32_t timeout = TIMEOUT; timeout > 0U; --timeout)
     {
-        if ((statusRegister & mask) != 0U)
+        if ((statusRegister & mask) == mask)
         {
             break;
         }
@@ -159,11 +160,13 @@ extern "C" void configurePll(void)
     IP_MC_ME->PRTN1_COFB2_CLKEN
         = IP_MC_ME->PRTN1_COFB2_CLKEN | PRTN1_COFB2_REQ65_FLEXCAN0 | PRTN1_COFB2_REQ80_LPUART6;
     mcMeCommitPartition1(IP_MC_ME->PRTN1_COFB1_STAT, PRTN1_COFB1_REQ53_FXOSC);
-    // Peripheral clocks in partition 0 used by the BSP: ADC1 (on-board
-    // potentiometer). The ADC driver divides the module clock down to the
-    // conversion clock (MCR[ADCLKSEL]).
-    IP_MC_ME->PRTN0_COFB1_CLKEN = IP_MC_ME->PRTN0_COFB1_CLKEN | PRTN0_COFB1_REQ41_ADC1;
-    mcMeCommitPartition0(IP_MC_ME->PRTN0_COFB1_STAT, PRTN0_COFB1_REQ41_ADC1);
+    // Peripheral clocks in partition 0 used by the BSP: eMIOS_1 (PWM outputs,
+    // clocked by CORE_CLK) and ADC1 (on-board potentiometer). The ADC driver
+    // divides the module clock down to the conversion clock (MCR[ADCLKSEL]).
+    IP_MC_ME->PRTN0_COFB1_CLKEN
+        = IP_MC_ME->PRTN0_COFB1_CLKEN | PRTN0_COFB1_REQ35_EMIOS1 | PRTN0_COFB1_REQ41_ADC1;
+    mcMeCommitPartition0(
+        IP_MC_ME->PRTN0_COFB1_STAT, PRTN0_COFB1_REQ35_EMIOS1 | PRTN0_COFB1_REQ41_ADC1);
 
     // Run MUX_0 from FIRC with safe dividers while the PLL is (re)configured.
     IP_MC_CGM->MUX_0_DIV_TRIG_CTRL
