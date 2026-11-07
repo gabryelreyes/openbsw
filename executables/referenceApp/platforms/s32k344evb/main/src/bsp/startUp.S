@@ -18,7 +18,8 @@
 
 /* Vector table: 16 system exceptions + 213 external interrupts (see
  * NUMBER_OF_INT_VECTORS in S32K344_COMMON.h). The fault handlers are
- * implemented in os/isr/isr_sys.cpp.
+ * implemented in os/isr/isr_sys.cpp, the watchdog interrupt handler in
+ * os/isr/isr_swt.cpp.
  * TODO: name the peripheral interrupt handlers as they get implemented (LPUART,
  * ...). */
     .section .isr_vector, "a"
@@ -43,7 +44,15 @@ __isr_vector:
     .long   SysTick_Handler                                 /* SysTick Handler */
 
                                                             /* External Interrupts */
-    .rept   109                                             /* IRQ 0..108 */
+    .rept   42                                              /* IRQ 0..41 */
+    .long   DefaultISR
+    .endr
+#ifdef PLATFORM_SUPPORT_WATCHDOG
+    .long   SWT0_IRQHandler                                 /* IRQ 42: SWT0 watchdog initial timeout */
+#else
+    .long   DefaultISR                                      /* IRQ 42: SWT0 watchdog initial timeout */
+#endif
+    .rept   66                                              /* IRQ 43..108 */
     .long   DefaultISR
     .endr
     .long   CAN0_Bus_Off_Error_IRQHandler                   /* IRQ 109: FlexCAN0 bus off / errors */

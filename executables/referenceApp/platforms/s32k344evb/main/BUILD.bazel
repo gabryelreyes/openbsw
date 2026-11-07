@@ -29,7 +29,8 @@ cc_library(
         "src/bsp/bootHeader.S",
         "src/bsp/startUp.S",
     ],
-    # The vector table selects the Safe_ ISR wrappers with PLATFORM_SUPPORT_MPU.
+    # The vector table selects the Safe_ ISR wrappers with PLATFORM_SUPPORT_MPU and the watchdog
+    # interrupt handler with PLATFORM_SUPPORT_WATCHDOG.
     implementation_deps = ["//bazel/config/features:feature_defines"],
     target_compatible_with = [
         "//bazel/platform/constraints/soc:s32k344",
@@ -45,7 +46,11 @@ cc_library(
     srcs = [
         "src/os/isr/isr_can.cpp",
         "src/os/isr/isr_sys.cpp",
-    ],
+    ] + select({
+        # The vector table references the SWT0 watchdog interrupt handler.
+        "//bazel/config/features:watchdog_enabled": ["src/os/isr/isr_swt.cpp"],
+        "//conditions:default": [],
+    }),
     implementation_deps = [
         ":start_up_asm",
         "//libs/3rdparty/etl",

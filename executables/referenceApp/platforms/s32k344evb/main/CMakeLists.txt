@@ -14,6 +14,11 @@ if (PLATFORM_SUPPORT_MPU)
     target_link_libraries(startUp PRIVATE safeLifecycle)
 endif ()
 
+# The vector table references the SWT0 watchdog interrupt handler.
+if (PLATFORM_SUPPORT_WATCHDOG)
+    target_sources(startUp PRIVATE src/os/isr/isr_swt.cpp)
+endif ()
+
 add_library(main src/lifecycle/StaticBsp.cpp src/systems/BspSystem.cpp
                  src/systems/CanSystem.cpp src/main.cpp)
 
