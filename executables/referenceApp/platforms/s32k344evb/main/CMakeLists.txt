@@ -28,8 +28,10 @@ target_link_libraries(
 
 if (PLATFORM_SUPPORT_SBC_WATCHDOG)
     # StaticBsp.h exposes the FS26 watchdog and its SPI link.
-    target_link_libraries(main PUBLIC bspConfiguration bspFs26 bspInterrupts
-                                      bspLpspi)
+    target_link_libraries(
+        main
+        PUBLIC bspConfiguration bspFs26 bspInterrupts bspLpspi
+        PRIVATE safeSbc)
 endif ()
 
 if (BUILD_TARGET_RTOS STREQUAL "FREERTOS")

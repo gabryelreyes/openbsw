@@ -17,6 +17,7 @@
 #ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
 #include "bsp/sbc/SbcConfig.h"
 #include "fs26/Fs26Registers.h"
+#include "safeSbc/SbcAccess.h"
 #endif
 
 #include <cstdio>
@@ -51,6 +52,13 @@ void StaticBsp::cyclic()
 }
 
 #ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
+namespace platform
+{
+StaticBsp& getStaticBsp();
+
+::fs26::Fs26Watchdog& getSbcWatchdog() { return getStaticBsp().getSbcWatchdog(); }
+} // namespace platform
+
 void StaticBsp::initSbc()
 {
     ::bsp::sbcConfigureSpiPins();

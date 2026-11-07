@@ -17,8 +17,14 @@ cc_library(
     implementation_deps = [
         "//executables/referenceApp/safety/safeSupervisor:safe_supervisor",
         "//libs/safety/safeUtils:safe_utils",
-    ],
+    ] + select({
+        "//executables/referenceApp/platforms/s32k344evb:sbc_watchdog_enabled": [
+            "//executables/referenceApp/platforms/s32k344evb/safety/safeSbc:safe_sbc",
+        ],
+        "//conditions:default": [],
+    }),
     strip_include_prefix = "include",
     target_compatible_with = ["//bazel/platform/constraints/soc:s32k344"],
     visibility = ["//visibility:public"],
+    deps = ["//executables/referenceApp/platforms/s32k344evb:sbc_watchdog_defines"],
 )

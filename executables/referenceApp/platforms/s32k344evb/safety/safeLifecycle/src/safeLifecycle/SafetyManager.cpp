@@ -12,6 +12,11 @@
 
 #include <safeSupervisor/SafeSupervisor.h>
 #include <safeUtils/SafetyLogger.h>
+#ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
+#include <safeSbc/SafeSbc.h>
+
+::safety::SafeSbc safeSbc;
+#endif
 
 namespace safety
 {
@@ -32,6 +37,10 @@ void SafetyManager::cyclic()
         SafeSupervisor::SafetyManagerSequence::SAFETY_MANAGER_ENTER);
 
     // Cyclic safety checks
+#ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
+    // External watchdog: one FS26 refresh per 10 ms cycle (16 ms window).
+    safeSbc.cyclic();
+#endif
 
     supervisor.safetyManagerSequenceMonitor.hit(
         SafeSupervisor::SafetyManagerSequence::SAFETY_MANAGER_LEAVE);

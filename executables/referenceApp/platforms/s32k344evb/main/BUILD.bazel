@@ -75,6 +75,7 @@ cc_library(
     implementation_deps = [
         ":start_up",
         "//executables/referenceApp/platforms/s32k344evb/bspConfiguration:bsp_configuration",
+        "//executables/referenceApp/platforms/s32k344evb/safety/safeSbc:safe_sbc",
         "//executables/referenceApp/safety/safeSupervisor:safe_supervisor",
         "//platforms/s32k3xx/3rdparty/freertos_cm7_sysTick:freertos_cm7_sys_tick",
         "//platforms/s32k3xx/bsp/bspClock:bsp_clock",
