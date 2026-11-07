@@ -26,6 +26,7 @@ Io::PinConfiguration const Io::fPinConfiguration[Io::NUMBER_OF_IOS] = {
     /* 3 */ {_PORTB_, PIN26, _IN, 0U, NO_IMCR, GPIO},
     /* 4 */ {_PORTB_, PIN19, _IN, 0U, NO_IMCR, GPIO},
     /* 5 */ {_PORTA_, PIN11, _DISABLED, 0U, NO_IMCR, PINDISABLE},
+    /* 6 */ {_PORTE_, PIN22, _IN, 0U, NO_IMCR, GPIO},
     // clang-format on
 };
 
@@ -44,6 +45,7 @@ enum PinId
     /* 3 */ EVAL_SW5,       // PTB26, user button SW5
     /* 4 */ EVAL_SW6,       // PTB19, user button SW6
     /* 5 */ EVAL_POTI_ADC,  // PTA11 = ADC1_S10, potentiometer (analog, digital buffers off)
+    /* 6 */ SAFETY_TEST,    // PTE22 (J38 pin 7), safety demo, no physical connection needed
 
     /* xx */ NUMBER_OF_INPUTS_AND_OUTPUTS,
     /* xx */ PORT_UNAVAILABLE = NUMBER_OF_INPUTS_AND_OUTPUTS,
