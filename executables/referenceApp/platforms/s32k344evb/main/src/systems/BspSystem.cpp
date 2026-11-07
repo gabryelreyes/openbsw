@@ -24,6 +24,10 @@ BspSystem::BspSystem(::async::ContextType const context, StaticBsp& staticBsp)
 , _asyncAnalogTester(_analogTester, context)
 , _asyncDigitalInputTester(_digitalInputTester, context)
 , _asyncOutputTester(_outputTester, context)
+#ifdef PLATFORM_SUPPORT_PWM
+, _outputPwmTester()
+, _asyncOutputPwmTester(_outputPwmTester, context)
+#endif
 {}
 
 void BspSystem::init() { transitionDone(); }

@@ -5,6 +5,11 @@ add_library(
 
 target_include_directories(bspConfiguration PUBLIC include)
 
+if (PLATFORM_SUPPORT_PWM)
+    target_sources(bspConfiguration PRIVATE src/bsp/io/outputPwm/PwmSupport.cpp)
+    target_link_libraries(bspConfiguration PUBLIC bspEmiosPwm)
+endif ()
+
 target_link_libraries(
     bspConfiguration
     PUBLIC bsp

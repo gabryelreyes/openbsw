@@ -24,6 +24,10 @@ void StaticBsp::init()
     _output.init(0U);
     _digitalInput.init(0U);
     ::bios::OutputPwm::init();
+#ifdef PLATFORM_SUPPORT_PWM
+    _pwmSupport.init();
+    _pwmSupport.start();
+#endif
 
     _adc.init();
     _adc.start();

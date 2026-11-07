@@ -184,6 +184,33 @@ cc_library(
 )
 
 bool_flag(
+    name = "pwm",
+    build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "pwm_enabled",
+    flag_values = {":pwm": "true"},
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "pwm_disabled",
+    flag_values = {":pwm": "false"},
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "pwm_defines",
+    defines = select({
+        ":pwm_enabled": ["PLATFORM_SUPPORT_PWM=1"],
+        "//conditions:default": [],
+    }),
+    visibility = ["//visibility:public"],
+)
+
+bool_flag(
     name = "rom_check",
     build_setting_default = False,
     visibility = ["//visibility:public"],
@@ -356,6 +383,7 @@ cc_library(
         ":ipv6_defines",
         ":middleware_defines",
         ":mpu_defines",
+        ":pwm_defines",
         ":rom_check_defines",
         ":storage_defines",
         ":transport_defines",

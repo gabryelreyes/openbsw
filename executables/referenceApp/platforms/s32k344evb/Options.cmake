@@ -18,6 +18,9 @@ set(S32K3_CHIP
 set(PLATFORM_SUPPORT_IO
     ON
     CACHE BOOL "Turn IO support on or off" FORCE)
+set(PLATFORM_SUPPORT_PWM
+    OFF
+    CACHE BOOL "Turn PWM output support on or off" FORCE)
 set(PLATFORM_SUPPORT_CAN
     ON
     CACHE BOOL "Turn CAN support on or off" FORCE)

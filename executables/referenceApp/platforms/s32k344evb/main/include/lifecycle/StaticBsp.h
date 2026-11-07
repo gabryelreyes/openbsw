@@ -13,6 +13,9 @@
 #include "bsp/adc/AnalogInput.h"
 #include "bsp/can/canTransceiver/CanPhy.h"
 #include "bsp/power/IEcuPowerStateController.h"
+#ifdef PLATFORM_SUPPORT_PWM
+#include "bsp/io/outputPwm/PwmSupport.h"
+#endif
 #include "inputManager/DigitalInput.h"
 #include "mcu/mcu.h"
 #include "outputManager/Output.h"
@@ -116,4 +119,7 @@ private:
     bios::Output _output;
     bios::DigitalInput _digitalInput;
     bios::AnalogInput _adc;
+#ifdef PLATFORM_SUPPORT_PWM
+    bios::PwmSupport _pwmSupport;
+#endif
 };

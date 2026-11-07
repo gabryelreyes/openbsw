@@ -11,10 +11,11 @@
 #pragma once
 
 /**
- * PWM outputs. There is no PWM driver (eMIOS) for the S32K344 yet: the LED
- * PWM channels used by the generic DemoSystem are dynamic channels without a
- * client, so setting their duty cycle has no effect (BSP_ERROR). The LEDs
- * are plain digital outputs (see outputConfiguration.h).
+ * PWM outputs: the green and the blue RGB LED, driven by eMIOS_1 through
+ * PwmSupport (dynamic client) when PLATFORM_SUPPORT_PWM is on. Without it
+ * the dynamic channels have no client, setting their duty cycle has no
+ * effect (BSP_ERROR) and the LEDs are plain digital outputs (see
+ * outputConfiguration.h).
  */
 enum outputPwm
 {

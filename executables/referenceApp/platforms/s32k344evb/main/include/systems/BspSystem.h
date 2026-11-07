@@ -15,6 +15,9 @@
 #include "lifecycle/SingleContextLifecycleComponent.h"
 #include "lifecycle/StaticBsp.h"
 #include "outputManager/OutputTester.h"
+#ifdef PLATFORM_SUPPORT_PWM
+#include "outputPwm/OutputPwmTester.h"
+#endif
 #include "tester/AnalogTester.h"
 
 namespace systems
@@ -22,8 +25,8 @@ namespace systems
 
 /**
  * Runs the cyclic part of the static BSP and provides the console commands
- * for the digital inputs ("in"), the digital outputs ("out") and the analog
- * inputs ("adc").
+ * for the digital inputs ("in"), the digital outputs ("out"), the analog
+ * inputs ("adc") and, with PLATFORM_SUPPORT_PWM, the PWM outputs ("pwm").
  */
 class BspSystem
 : public ::lifecycle::SingleContextLifecycleComponent
@@ -48,6 +51,10 @@ private:
     ::console::AsyncCommandWrapper _asyncAnalogTester;
     ::console::AsyncCommandWrapper _asyncDigitalInputTester;
     ::console::AsyncCommandWrapper _asyncOutputTester;
+#ifdef PLATFORM_SUPPORT_PWM
+    bios::OutputPwmTester _outputPwmTester;
+    ::console::AsyncCommandWrapper _asyncOutputPwmTester;
+#endif
 };
 
 } // namespace systems

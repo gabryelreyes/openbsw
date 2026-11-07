@@ -273,6 +273,7 @@ platform(
         "--//bazel/config/features:ipv6=false",
         "--//bazel/config/features:middleware=false",
         "--//bazel/config/features:mpu=false",
+        "--//bazel/config/features:pwm=false",
         "--//bazel/config/features:rom_check=false",
         "--//bazel/config/features:storage=false",
         "--//bazel/config/features:transport=true",
