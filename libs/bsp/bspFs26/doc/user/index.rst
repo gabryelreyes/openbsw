@@ -31,3 +31,10 @@ Fs26Device
  - ``writeVerified()`` reads a register back after the write, with a mask for
    read-only bits; ``writeInitPair()`` writes an INIT_FS register and its NOT
    twin, which must be the next SPI access, and verifies both.
+
+Fs26Watchdog
+------------
+ - The challenger watchdog state machine: ``init()`` at boot, ``refresh()``
+   from the safety cycle, ``prepareReset()`` before an orderly reset.
+ - ``getState()`` reports ``NORMAL``, ``DEBUG``, ``DEGRADED`` or ``FAILED``;
+   ``getDiagnostics()`` the counters and flags for the console command.

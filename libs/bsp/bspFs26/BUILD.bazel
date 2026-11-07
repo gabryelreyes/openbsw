@@ -17,11 +17,13 @@ cc_library(
     srcs = [
         "src/fs26/Frame.cpp",
         "src/fs26/Fs26Device.cpp",
+        "src/fs26/Fs26Watchdog.cpp",
     ],
     hdrs = [
         "include/fs26/Frame.h",
         "include/fs26/Fs26Device.h",
         "include/fs26/Fs26Registers.h",
+        "include/fs26/Fs26Watchdog.h",
         "include/fs26/ISpi.h",
     ],
     strip_include_prefix = "include",
@@ -34,6 +36,7 @@ cc_test(
         "test/include/FakeSpi.h",
         "test/src/FrameTest.cpp",
         "test/src/Fs26DeviceTest.cpp",
+        "test/src/Fs26WatchdogTest.cpp",
     ],
     includes = ["test/include"],
     target_compatible_with = unit_test_only(),

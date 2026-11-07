@@ -1,4 +1,5 @@
-add_executable(bspFs26Test src/FrameTest.cpp src/Fs26DeviceTest.cpp)
+add_executable(bspFs26Test src/FrameTest.cpp src/Fs26DeviceTest.cpp
+                           src/Fs26WatchdogTest.cpp)
 
 target_include_directories(bspFs26Test PRIVATE include)
 

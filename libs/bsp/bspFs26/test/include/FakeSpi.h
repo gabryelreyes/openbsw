@@ -78,7 +78,11 @@ public:
         uint32_t frame
             = (static_cast<uint32_t>(currentStatus()) << 24U) | (static_cast<uint32_t>(data) << 8U);
         frame |= crc8(frame);
-        if (corruptResponsesRemaining > 0U)
+        if (corruptDelay > 0U)
+        {
+            --corruptDelay;
+        }
+        else if (corruptResponsesRemaining > 0U)
         {
             --corruptResponsesRemaining;
             frame ^= 0xFFU;
@@ -108,6 +112,7 @@ public:
 
     uint32_t failTransfersRemaining    = 0U;
     uint32_t corruptResponsesRemaining = 0U;
+    uint32_t corruptDelay              = 0U;    // responses left intact before corrupting
     bool windowClosed                  = false; // every refresh is a timing error
 
     // ---- observation -------------------------------------------------------
@@ -294,7 +299,10 @@ private:
         for (uint8_t address = reg::FS_I_OVUV_SAFE_REACTION1; address < reg::FS_NOT_WDW_DURATION;
              address         = static_cast<uint8_t>(address + 2U))
         {
-            if ((regs[address] ^ regs[address + 1U]) != 0xFFFFU)
+            // Bit 7 of FS_I_SAFE_INPUTS is written 1 in both registers and
+            // excluded from the check.
+            uint16_t const mask = (address == reg::FS_I_SAFE_INPUTS) ? 0xFF7FU : 0xFFFFU;
+            if (((regs[address] ^ regs[address + 1U]) & mask) != mask)
             {
                 regCorrupt = true;
             }
