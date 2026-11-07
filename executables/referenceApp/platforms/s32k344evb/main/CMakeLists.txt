@@ -9,6 +9,11 @@ set_target_properties(startUp PROPERTIES LINKER_LANGUAGE CXX)
 
 target_link_libraries(startUp PRIVATE bspMcu etl)
 
+# The vector table references the Safe_ ISR wrappers of safeLifecycle.
+if (PLATFORM_SUPPORT_MPU)
+    target_link_libraries(startUp PRIVATE safeLifecycle)
+endif ()
+
 add_library(main src/lifecycle/StaticBsp.cpp src/systems/BspSystem.cpp
                  src/systems/CanSystem.cpp src/main.cpp)
 

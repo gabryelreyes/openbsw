@@ -10,15 +10,34 @@
 
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
+# The ISR hooks close the MPU protected regions while a wrapped ISR runs (as in CMakeLists.txt).
 cc_library(
     name = "safe_lifecycle",
-    srcs = ["src/safeLifecycle/SafetyManager.cpp"],
-    hdrs = ["include/safeLifecycle/SafetyManager.h"],
+    srcs = ["src/safeLifecycle/SafetyManager.cpp"] + select({
+        "//bazel/config/features:mpu_enabled": [
+            "src/safeLifecycle/IsrHooks.cpp",
+            "src/safeLifecycle/IsrWrapper.cpp",
+        ],
+        "//conditions:default": [],
+    }),
+    hdrs = [
+        "include/safeLifecycle/IsrHooks.h",
+        "include/safeLifecycle/IsrWrapper.h",
+        "include/safeLifecycle/SafetyManager.h",
+    ],
     implementation_deps = [
         "//executables/referenceApp/safety/safeSupervisor:safe_supervisor",
         "//libs/safety/safeUtils:safe_utils",
-    ],
+    ] + select({
+        "//bazel/config/features:mpu_enabled": [
+            "//executables/referenceApp/platforms/s32k344evb/safety/safeMemory:safe_memory",
+            "//libs/bsp/bspInterrupts:bsp_interrupts",
+        ],
+        "//conditions:default": [],
+    }),
     strip_include_prefix = "include",
     target_compatible_with = ["//bazel/platform/constraints/soc:s32k344"],
     visibility = ["//visibility:public"],
+    # Safety ISR handlers are only referenced by address. Without force-link --gc-sections drops them.
+    alwayslink = True,
 )

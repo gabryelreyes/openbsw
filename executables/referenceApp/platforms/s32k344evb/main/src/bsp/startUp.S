@@ -47,7 +47,11 @@ __isr_vector:
     .long   DefaultISR
     .endr
     .long   CAN0_Bus_Off_Error_IRQHandler                   /* IRQ 109: FlexCAN0 bus off / errors */
+#ifdef PLATFORM_SUPPORT_MPU
+    .long   Safe_CAN0_ORed_0_31_MB_IRQHandler               /* IRQ 110: FlexCAN0 message buffers 0-31, wrapped with the MPU ISR hooks */
+#else
     .long   CAN0_ORed_0_31_MB_IRQHandler                    /* IRQ 110: FlexCAN0 message buffers 0-31 */
+#endif
     .long   CAN0_ORed_32_63_MB_IRQHandler                   /* IRQ 111: FlexCAN0 message buffers 32-63 */
     .long   CAN0_ORed_64_95_MB_IRQHandler                   /* IRQ 112: FlexCAN0 message buffers 64-95 */
     .rept   100                                             /* IRQ 113..212 */
