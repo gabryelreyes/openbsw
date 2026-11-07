@@ -4,6 +4,7 @@ if (NOT BUILD_EXECUTABLE STREQUAL "unitTest")
     add_subdirectory(bspFlexCan)
     add_subdirectory(bspInterruptsImpl)
     add_subdirectory(bspIo)
+    add_subdirectory(bspLpspi)
     add_subdirectory(bspMcu)
     add_subdirectory(bspUart)
     add_subdirectory(canflex2Transceiver)
@@ -18,6 +19,7 @@ if (NOT BUILD_EXECUTABLE STREQUAL "unitTest")
                   bspClock
                   bspInterruptsImpl
                   bspIo
+                  bspLpspi
                   bspMcu
                   bspUart)
 endif ()

@@ -19,6 +19,7 @@ cc_library(
         "//platforms/s32k3xx/bsp/bspClock:bsp_clock",
         "//platforms/s32k3xx/bsp/bspInterruptsImpl:bsp_interrupts_impl",
         "//platforms/s32k3xx/bsp/bspIo:bsp_io",
+        "//platforms/s32k3xx/bsp/bspLpspi:bsp_lpspi",
         "//platforms/s32k3xx/bsp/bspMcu:bsp_mcu",
         "//platforms/s32k3xx/bsp/bspUart:bsp_uart",
     ],

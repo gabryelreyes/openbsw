@@ -28,6 +28,7 @@ uint32_t const PRTN1_COFB1_REQ53_FXOSC    = (1U << 21);
 uint32_t const PRTN1_COFB1_REQ56_PLL      = (1U << 24);
 uint32_t const PRTN1_COFB2_REQ65_FLEXCAN0 = (1U << 1);
 uint32_t const PRTN1_COFB2_REQ80_LPUART6  = (1U << 16);
+uint32_t const PRTN1_COFB2_REQ86_LPSPI0   = (1U << 22);
 
 // PLL configuration: FXOSC 16 MHz / RDIV 4 * MFI 240 = 960 MHz VCO,
 // / ODIV2 2 = 480 MHz PLL_CLK, / PHI divider 3 = 160 MHz PLL_PHI0.
@@ -155,9 +156,10 @@ extern "C" void configurePll(void)
     IP_MC_ME->PRTN1_COFB0_CLKEN = IP_MC_ME->PRTN1_COFB0_CLKEN | PRTN1_COFB0_REQ24_MSCM;
     IP_MC_ME->PRTN1_COFB1_CLKEN
         = IP_MC_ME->PRTN1_COFB1_CLKEN | PRTN1_COFB1_REQ53_FXOSC | PRTN1_COFB1_REQ56_PLL;
-    // Peripheral clocks used by the BSP: LPUART6 (terminal), FLEXCAN0.
-    IP_MC_ME->PRTN1_COFB2_CLKEN
-        = IP_MC_ME->PRTN1_COFB2_CLKEN | PRTN1_COFB2_REQ65_FLEXCAN0 | PRTN1_COFB2_REQ80_LPUART6;
+    // Peripheral clocks used by the BSP: LPUART6 (terminal), FLEXCAN0, LPSPI0
+    // (system basis chip; runs from AIPS_PLAT_CLK, no MC_CGM mux involved).
+    IP_MC_ME->PRTN1_COFB2_CLKEN = IP_MC_ME->PRTN1_COFB2_CLKEN | PRTN1_COFB2_REQ65_FLEXCAN0
+                                  | PRTN1_COFB2_REQ80_LPUART6 | PRTN1_COFB2_REQ86_LPSPI0;
     mcMeCommitPartition1(IP_MC_ME->PRTN1_COFB1_STAT, PRTN1_COFB1_REQ53_FXOSC);
     // Peripheral clocks in partition 0 used by the BSP: ADC1 (on-board
     // potentiometer). The ADC driver divides the module clock down to the
