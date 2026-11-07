@@ -230,6 +230,8 @@ if (BUILD_EXECUTABLE STREQUAL "unitTest")
 
         add_subdirectory(platforms/s32k3xx/unitTest EXCLUDE_FROM_ALL)
 
+        add_subdirectory(platforms/s32k3xx/safety/safeBspMcuWatchdog/test)
+
         add_subdirectory(
             executables/referenceApp/platforms/s32k344evb/safety/safeMemory/test
         )
