@@ -65,9 +65,9 @@ and the built executable is found at
 which you can flash on the S32K3X4EVB-T172 board.
 
 Only a FreeRTOS based preset exists for this platform so far.
-The application starts with the console, CAN/UDS, IO and ADC enabled;
-PWM, the watchdog, the MPU and the persistent storage are not yet available
-(see :ref:`s32k344evb_overview` for the current scope).
+The application starts with the console, CAN/UDS, IO and ADC enabled; the PWM output of the
+RGB LED is switched on with ``PLATFORM_SUPPORT_PWM``. The watchdog, the MPU and the persistent
+storage are not yet available (see :ref:`s32k344evb_overview` for the current scope).
 
 The image contains a boot header for the Boot Assist Firmware,
 so once it has been flashed it also starts after a power cycle or a press of the reset button.

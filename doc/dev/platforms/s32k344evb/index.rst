@@ -42,9 +42,11 @@ The platform provides a Cortex-M7 image with no regression to the existing platf
 - FlexCAN0 at 500 kbit/s with the docan transport and UDS stack,
 - lifecycle management with the safety supervisor,
 - digital IO (RGB LED outputs, user buttons SW5 and SW6) and the ADC (on-board potentiometer on
-  PTA11, ADC1 channel S10) with the ``in``, ``out`` and ``adc`` console commands.
+  PTA11, ADC1 channel S10) with the ``in``, ``out`` and ``adc`` console commands,
+- PWM output on the green and the blue RGB LED (eMIOS_1, 250 Hz) with the ``pwm`` console command,
+  switched on with ``PLATFORM_SUPPORT_PWM`` (off by default until verified on the board).
 
-Not yet available: PWM, Ethernet, the middleware demo, the watchdog, the MPU and the persistent
+Not yet available: Ethernet, the middleware demo, the watchdog, the MPU and the persistent
 storage. The corresponding ``PLATFORM_SUPPORT_*`` options are therefore switched off in
 ``executables/referenceApp/platforms/s32k344evb/Options.cmake`` and get enabled as the drivers
 become available. Open items are marked with ``TODO`` comments in the sources.
@@ -121,6 +123,12 @@ Connections
    "PTA16", "OUT, ALT 5", "LPUART6_TX", "Console (OpenSDA VCOM)"
    "PTA6", "IN, IMCR 512 = 2", "CAN0_RX", "FlexCAN 0"
    "PTA7", "OUT, ALT 4", "CAN0_TX", "FlexCAN 0"
+   "PTA29", "OUT", "GPIO", "RGB LED red"
+   "PTA30", "OUT, ALT 2", "EMIOS_1_CH13_H", "RGB LED green, PWM (GPIO with ``PLATFORM_SUPPORT_PWM`` off)"
+   "PTA31", "OUT, ALT 2", "EMIOS_1_CH14_H", "RGB LED blue, PWM (GPIO with ``PLATFORM_SUPPORT_PWM`` off)"
+   "PTB26", "IN", "GPIO", "User button SW5"
+   "PTB19", "IN", "GPIO", "User button SW6"
+   "PTA11", "analog", "ADC1_S10", "Potentiometer"
 
 Notes
 -----
@@ -132,3 +140,9 @@ Notes
   secure boot assist firmware and are not part of the linker's flash region. If the HSE firmware
   were installed, the reservation would grow to 176 KB of program flash and 40 KB of data flash.
   The evaluation board used here has no HSE firmware installed and this port does not use the HSE.
+- The PWM outputs of the green and the blue LED run on eMIOS_1 (channel 23 as time base, channels
+  13 and 14 in OPWMB mode) with a shared period of 4000 us (250 Hz) by default, settable from 1 us
+  to 6553 us with ``pwm setPeriod``. The channels start with 0 % duty, so the LEDs stay off until
+  the duty is set (``pwm set``, or the potentiometer demo of the application). While the PWM runs,
+  the pads belong to the eMIOS and ``out set`` on the green and blue LED has no visible effect.
+  The PWM keeps running while the core is halted by the debugger.
