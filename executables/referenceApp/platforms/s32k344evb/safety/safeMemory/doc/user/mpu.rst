@@ -42,9 +42,10 @@ deviates from the configuration (or a stray enabled region, or a disabled MemMan
 triggers the ``mpuConfigMonitor`` with the region number as context.
 
 The linker links all safety relevant symbols into the section ``.mpu_bss`` by the archive name
-(``libsafe*``). Preinitialized variables would be linked into ``.mpu_data`` and ``.mpu_rodata``,
-which have no load address; the linker aborts if they are not empty, so safety relevant modules
-must not contain preinitialized variables.
+(``libsafe*``). Preinitialized variables would be linked into ``.mpu_data``, which has no load
+address; the linker aborts if it is not empty, so safety relevant modules must not contain
+preinitialized variables. The ``.safety_stack`` section is not zeroed by the startup code (the
+ECC initialization writes it, FreeRTOS fills the stack when the task is created).
 
 Public API
 ----------

@@ -32,17 +32,17 @@ public:
     static void init();
     /**
      * Changes the access permission for protected RAM region(FUSA_REGION) to full
-     * access(read/write/execute).
+     * access(read/write, never execute).
      */
     static void fusaGateOpen();
     /**
      * Changes the access permission for protected RAM region(FUSA_REGION) to read only
-     * access(read/no write/no execute).
+     * access(read/no write, never execute).
      */
     static void fusaGateClose();
     /**
      * Returns the access permission status of protected RAM region(FUSA_REGION) and provides
-     * full access(read/write/execute).
+     * full access(read/write, never execute).
      * \return true if FUSA_REGION has read only access
      * \return false if FUSA_REGION has full access
      */
@@ -53,7 +53,7 @@ public:
      */
     static void fusaGateRestoreLock(bool gateLocked);
     /**
-     * Checks whether the FUSA_REGION has read only access(read/no write/no execute).
+     * Checks whether the FUSA_REGION has read only access(read/no write, never execute).
      * \return true if region is locked
      * \return false if region has full access
      */

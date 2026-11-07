@@ -62,6 +62,11 @@ void boardInit()
 
     configurePll();
 
+    /* Deliver bus and usage faults to their handlers (os/isr/isr_sys.cpp)
+     * instead of escalating them to the hard fault. The MemManage fault is
+     * enabled together with the MPU. */
+    SCB->SHCSR |= SCB_SHCSR_BUSFAULTENA_Msk | SCB_SHCSR_USGFAULTENA_Msk;
+
     SCB_EnableICache();
     SCB_EnableDCache();
 }

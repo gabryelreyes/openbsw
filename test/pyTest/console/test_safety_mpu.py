@@ -20,6 +20,16 @@ def test_console_safety_mpu(target_session):
     capserial = target_session.capserial()
     assert capserial.wait_for_boot_complete()
 
+    # The safety group exists only with PLATFORM_SUPPORT_MPU on; probe the
+    # help output instead of failing on an image built without it.
+    capserial.clear()
+    capserial.send_command(b"help\n")
+    (available, _, _) = capserial.read_until(
+        [b"Commands to test safety features"], timeout=2.0
+    )
+    if not available:
+        pytest.skip("safety console commands not built in (PLATFORM_SUPPORT_MPU off)")
+
     capserial.clear()
     # The target resets before "Console command succeeded" is printed: wait for
     # the fault handler line instead and do not retry the command.

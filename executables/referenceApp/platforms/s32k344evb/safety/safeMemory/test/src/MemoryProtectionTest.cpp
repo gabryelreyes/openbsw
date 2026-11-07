@@ -21,6 +21,7 @@
 
 namespace fake
 {
+Probes probes;
 MpuRegisters mpu;
 ScbRegisters scb;
 } // namespace fake
@@ -36,21 +37,39 @@ namespace
 constexpr uint32_t PROTECTED_RAM_START = 0x20400800U;
 constexpr uint32_t SAFETY_STACK_START  = 0x20401000U;
 constexpr uint32_t REGION_SIZE         = 2048U;
+
+// the fake memory locations, changed by single tests
+uint32_t protectedRamStart = PROTECTED_RAM_START;
+uint32_t protectedRamSize  = REGION_SIZE;
+uint32_t safetyStackStart  = SAFETY_STACK_START;
+uint32_t safetyStackSize   = REGION_SIZE;
 } // namespace
 
 namespace safety
 {
 namespace memory_locations
 {
-uint32_t protectedRamStart() { return PROTECTED_RAM_START; }
+uint32_t protectedRamStart() { return ::protectedRamStart; }
 
-uint32_t protectedRamSize() { return REGION_SIZE; }
+uint32_t protectedRamSize() { return ::protectedRamSize; }
 
-uint32_t safetyStackStart() { return SAFETY_STACK_START; }
+uint32_t safetyStackStart() { return ::safetyStackStart; }
 
-uint32_t safetyStackSize() { return REGION_SIZE; }
+uint32_t safetyStackSize() { return ::safetyStackSize; }
 } // namespace memory_locations
 } // namespace safety
+
+// region size encoding: 2^(SIZE + 1) bytes, rounded up to cover the request
+static_assert(::safety::mpu::sizeField(32U) == 4U, "smallest region");
+static_assert(::safety::mpu::sizeField(1U) == 4U, "smaller than the smallest region");
+static_assert(::safety::mpu::sizeField(2047U) == 10U, "rounded up to 2 KB");
+static_assert(::safety::mpu::sizeField(2048U) == 10U, "2 KB");
+static_assert(::safety::mpu::sizeField(2049U) == 11U, "rounded up to 4 KB");
+static_assert(::safety::mpu::sizeField(0x80000000U) == 30U, "2 GB");
+static_assert(::safety::mpu::sizeField(0xFFFFFFFFU) == 31U, "4 GB");
+static_assert(::safety::mpu::regionSize(0x160B0015U) == 2048U, "size decoded from RASR");
+static_assert(::safety::mpu::isAligned(0x20400800U, 0x160B0015U), "aligned base");
+static_assert(!::safety::mpu::isAligned(0x20400400U, 0x160B0015U), "misaligned base");
 
 namespace
 {
@@ -68,6 +87,8 @@ constexpr uint32_t RASR_ENABLE       = 0x00000001U;
 constexpr uint32_t CTRL_ENABLED      = 0x00000005U; // ENABLE and PRIVDEFENA
 constexpr uint32_t SHCSR_MEMFAULTENA = 0x00010000U;
 
+uint32_t lockDepth() { return SuspendResumeAllInterruptsScopedLock::depth; }
+
 uint32_t rbar(uint32_t const region) { return fake::mpu.RBAR.value[region]; }
 
 uint32_t rasr(uint32_t const region) { return fake::mpu.RASR.value[region]; }
@@ -81,8 +102,21 @@ protected:
     {
         fake::mpu.reset();
         fake::scb.SHCSR                                    = 0U;
+        fake::probes                                       = fake::Probes{};
         SuspendResumeAllInterruptsScopedLock::acquisitions = 0U;
         SuspendResumeAllInterruptsScopedLock::depth        = 0U;
+        protectedRamStart                                  = PROTECTED_RAM_START;
+        protectedRamSize                                   = REGION_SIZE;
+        safetyStackStart                                   = SAFETY_STACK_START;
+        safetyStackSize                                    = REGION_SIZE;
+    }
+
+    // init() runs before any ISR exists and does not need the lock; the
+    // probe is armed afterwards for the runtime operations
+    void armLockProbe()
+    {
+        fake::probes.lockDepth               = &lockDepth;
+        fake::probes.regionAccessOutsideLock = false;
     }
 
     void initAndOpenGateLikeCyclic()
@@ -137,11 +171,23 @@ TEST_F(MemoryProtectionTest, InitEnablesTheMpuWithTheDefaultMemoryMapAndTheMemMa
 
 TEST_F(MemoryProtectionTest, InitRoundsTheRegionSizeUpToAPowerOfTwo)
 {
-    // sizes are provided by memory_locations, checked through the shadow
-    // configuration: a 2 KB region is encoded with SIZE = 10
+    protectedRamSize = 1500U; // -> 2 KB region, SIZE = 10
+    safetyStackSize  = 2049U; // -> 4 KB region, SIZE = 11
+
     MemoryProtection::init();
+
     EXPECT_EQ(10U << 1U, rasr(FUSA_REGION) & 0x3EU);
-    EXPECT_EQ(10U << 1U, rasr(SAFETY_STACK_REGION) & 0x3EU);
+    EXPECT_EQ(11U << 1U, rasr(SAFETY_STACK_REGION) & 0x3EU);
+}
+
+TEST_F(MemoryProtectionTest, InitProgramsTheRegionsWithTheMpuDisabled)
+{
+    fake::mpu.CTRL = 0x5U; // enabled from a previous run
+
+    MemoryProtection::init();
+
+    EXPECT_FALSE(fake::probes.regionWriteWhileEnabled);
+    EXPECT_EQ(CTRL_ENABLED, fake::mpu.CTRL);
 }
 
 TEST_F(MemoryProtectionTest, GateOpenAndCloseChangeOnlyTheAccessPermission)
@@ -211,41 +257,43 @@ TEST_F(MemoryProtectionTest, TaskStackCloseAndOpenIsrToggleTheSafetyStackRegion)
     EXPECT_EQ(RASR_READ_ONLY, rasr(FUSA_REGION));
 }
 
-TEST_F(MemoryProtectionTest, RegionAccessesSelectTheRegionNumberAndLockInterrupts)
+TEST_F(MemoryProtectionTest, RegionAccessesSelectTheRegionNumberAndRunUnderTheInterruptLock)
 {
     MemoryProtection::init();
-    fake::mpu.RNR = 7U;
+    fake::mpu.RNR.value = 7U;
+    armLockProbe();
 
-    SuspendResumeAllInterruptsScopedLock::acquisitions = 0U;
     MemoryProtection::fusaGateClose();
-    EXPECT_EQ(FUSA_REGION, fake::mpu.RNR);
-    EXPECT_GE(SuspendResumeAllInterruptsScopedLock::acquisitions, 1U);
+    EXPECT_EQ(FUSA_REGION, fake::mpu.RNR.value);
+    EXPECT_FALSE(fake::probes.regionAccessOutsideLock);
 
-    SuspendResumeAllInterruptsScopedLock::acquisitions = 0U;
     MemoryProtection::fusaTaskStackCloseIsr();
-    EXPECT_EQ(SAFETY_STACK_REGION, fake::mpu.RNR);
-    EXPECT_GE(SuspendResumeAllInterruptsScopedLock::acquisitions, 1U);
+    EXPECT_EQ(SAFETY_STACK_REGION, fake::mpu.RNR.value);
+    EXPECT_FALSE(fake::probes.regionAccessOutsideLock);
 
-    fake::mpu.RNR                                      = 7U;
-    SuspendResumeAllInterruptsScopedLock::acquisitions = 0U;
+    fake::mpu.RNR.value = 7U;
     (void)MemoryProtection::fusaGateIsLocked();
-    EXPECT_EQ(FUSA_REGION, fake::mpu.RNR);
-    EXPECT_GE(SuspendResumeAllInterruptsScopedLock::acquisitions, 1U);
+    EXPECT_EQ(FUSA_REGION, fake::mpu.RNR.value);
+    EXPECT_FALSE(fake::probes.regionAccessOutsideLock);
 
-    SuspendResumeAllInterruptsScopedLock::acquisitions = 0U;
     (void)MemoryProtection::fusaGateGetLockAndUnlock();
-    EXPECT_GE(SuspendResumeAllInterruptsScopedLock::acquisitions, 1U);
-
-    SuspendResumeAllInterruptsScopedLock::acquisitions = 0U;
     MemoryProtection::fusaGateRestoreLock(true);
-    EXPECT_GE(SuspendResumeAllInterruptsScopedLock::acquisitions, 1U);
-
-    SuspendResumeAllInterruptsScopedLock::acquisitions = 0U;
     MemoryProtection::fusaGateOpen();
     MemoryProtection::fusaTaskStackOpenIsr();
-    EXPECT_GE(SuspendResumeAllInterruptsScopedLock::acquisitions, 2U);
+    uint8_t failedRegion = 0U;
+    (void)MemoryProtection::areRegionsConfiguredCorrectly(failedRegion);
+    EXPECT_FALSE(fake::probes.regionAccessOutsideLock);
 
+    EXPECT_GE(SuspendResumeAllInterruptsScopedLock::acquisitions, 8U);
     EXPECT_EQ(0U, SuspendResumeAllInterruptsScopedLock::depth);
+}
+
+TEST_F(MemoryProtectionTest, TheLockProbeSeesAnUnlockedRegionAccess)
+{
+    // sanity check of the fake: a bare register access trips the probe
+    armLockProbe();
+    fake::mpu.RNR = 1U;
+    EXPECT_TRUE(fake::probes.regionAccessOutsideLock);
 }
 
 TEST_F(MemoryProtectionTest, RegionsAreConfiguredCorrectlyAfterInitWithTheGateOpen)
@@ -299,6 +347,19 @@ TEST_F(MemoryProtectionTest, RegionCheckDetectsATamperedSafetyStackRegion)
     fake::mpu.RBAR.value[SAFETY_STACK_REGION] = SAFETY_STACK_START | FUSA_REGION;
     EXPECT_FALSE(MemoryProtection::areRegionsConfiguredCorrectly(failedRegion));
     EXPECT_EQ(SAFETY_STACK_REGION, failedRegion);
+}
+
+TEST_F(MemoryProtectionTest, RegionCheckDetectsAMisalignedRegionBase)
+{
+    // the hardware ignores the low address bits, so the read back alone
+    // would not reveal a base address that is not a multiple of the size
+    protectedRamStart = PROTECTED_RAM_START + 0x400U;
+    initAndOpenGateLikeCyclic();
+    fake::mpu.RBAR.value[FUSA_REGION] = protectedRamStart | FUSA_REGION;
+
+    uint8_t failedRegion = 0xAAU;
+    EXPECT_FALSE(MemoryProtection::areRegionsConfiguredCorrectly(failedRegion));
+    EXPECT_EQ(FUSA_REGION, failedRegion);
 }
 
 TEST_F(MemoryProtectionTest, RegionCheckDetectsAStrayRegion)

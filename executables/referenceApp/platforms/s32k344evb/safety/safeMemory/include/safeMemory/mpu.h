@@ -110,6 +110,21 @@ constexpr uint32_t attributeRegister(
            | MPU_RASR_ENABLE_Msk;
 }
 
+/** Region size in bytes encoded in \p attributeRegister. */
+constexpr uint32_t regionSize(uint32_t const attributeRegister)
+{
+    return 2U << ((attributeRegister & MPU_RASR_SIZE_Msk) >> MPU_RASR_SIZE_Pos);
+}
+
+/**
+ * \return true if the base address in \p baseAddressRegister is a multiple of
+ * the region size in \p attributeRegister, as the MPU requires
+ */
+constexpr bool isAligned(uint32_t const baseAddressRegister, uint32_t const attributeRegister)
+{
+    return ((baseAddressRegister & MPU_RBAR_ADDR_Msk) & (regionSize(attributeRegister) - 1U)) == 0U;
+}
+
 /** Attribute register value \p attributeRegister with the AP field replaced. */
 constexpr uint32_t
 withAccessPermission(uint32_t const attributeRegister, AccessPermission const accessPermission)

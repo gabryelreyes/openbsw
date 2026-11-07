@@ -33,6 +33,7 @@ cc_library(
         "//bazel/config/features:mpu_enabled": [
             "//executables/referenceApp/platforms/s32k344evb/safety/safeMemory:safe_memory",
             "//libs/bsp/bspInterrupts:bsp_interrupts",
+            "//platforms/s32k3xx/bsp/bspMcu:bsp_mcu",
         ],
         "//conditions:default": [],
     }),

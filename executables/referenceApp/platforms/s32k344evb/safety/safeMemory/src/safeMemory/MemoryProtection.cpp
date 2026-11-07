@@ -133,6 +133,16 @@ bool MemoryProtection::areRegionsConfiguredCorrectly(uint8_t& failed_region)
         uint32_t const expectedBaseAddress
             = mpu::baseAddressRegisterReadback(regionConfiguration[region].baseAddressRegister);
 
+        // A base address that is not a multiple of the region size is not
+        // honoured by the MPU (the low address bits are ignored), so the
+        // configuration itself is checked besides the hardware read back.
+        if (!mpu::isAligned(
+                regionConfiguration[region].baseAddressRegister,
+                regionConfiguration[region].attributeRegister))
+        {
+            failed_region = region;
+            return false;
+        }
         if ((mpu::getBaseAddressRegister(region) != expectedBaseAddress)
             || (mpu::getAttributeRegister(region) != expectedAttributes))
         {

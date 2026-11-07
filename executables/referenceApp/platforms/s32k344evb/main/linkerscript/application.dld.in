@@ -193,7 +193,8 @@ SECTIONS
 
   /* Safety Task Stack (SRAM). The stack object of the safety task (safetyStack
    * in the application) gets its own MPU region, which requires the region
-   * alignment that the .bss section cannot provide. */
+   * alignment that the .bss section cannot provide. Not zeroed by the startup
+   * code: the ECC initialization writes it and the RTOS fills the stack. */
   .safety_stack (NOLOAD) : ALIGN(SAFETY_STACK_REGION_SIZE)
   {
     __SAFETY_STACK_START = .;

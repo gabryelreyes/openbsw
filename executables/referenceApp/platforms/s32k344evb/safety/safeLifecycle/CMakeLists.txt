@@ -13,5 +13,5 @@ target_include_directories(safeLifecycle PUBLIC include)
 target_link_libraries(safeLifecycle PRIVATE safeSupervisor safeUtils)
 
 if (PLATFORM_SUPPORT_MPU)
-    target_link_libraries(safeLifecycle PRIVATE safeMemory bspInterrupts)
+    target_link_libraries(safeLifecycle PRIVATE safeMemory bspInterrupts bspMcu)
 endif ()

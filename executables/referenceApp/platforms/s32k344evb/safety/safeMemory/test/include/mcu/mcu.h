@@ -19,6 +19,21 @@
 namespace fake
 {
 /**
+ * Probes recorded by the fake registers: whether a region register (RNR,
+ * RBAR, RASR) was accessed while the interrupt lock depth reported by
+ * lockDepth() was zero, and whether a region was written while the MPU was
+ * enabled. The test installs lockDepth and clears the flags.
+ */
+struct Probes
+{
+    uint32_t (*lockDepth)()      = nullptr;
+    bool regionAccessOutsideLock = false;
+    bool regionWriteWhileEnabled = false;
+};
+
+extern Probes probes;
+
+/**
  * ARMv7-M MPU register block. RBAR and RASR are banked by the region number
  * in RNR like in the hardware, and a write to RBAR with the VALID bit set
  * updates RNR with the REGION field (VALID itself reads as zero).
@@ -27,29 +42,65 @@ struct MpuRegisters
 {
     static constexpr uint32_t NUMBER_OF_REGIONS = 16U;
 
+    static void recordRegionAccess()
+    {
+        if ((probes.lockDepth != nullptr) && (probes.lockDepth() == 0U))
+        {
+            probes.regionAccessOutsideLock = true;
+        }
+    }
+
+    struct RegionNumberRegister
+    {
+        uint32_t value;
+
+        operator uint32_t() const
+        {
+            recordRegionAccess();
+            return value;
+        }
+
+        RegionNumberRegister& operator=(uint32_t const newValue)
+        {
+            recordRegionAccess();
+            value = newValue;
+            return *this;
+        }
+    };
+
     struct BankedRegister
     {
         uint32_t value[NUMBER_OF_REGIONS];
-        uint32_t* regionNumber;
+        RegionNumberRegister* regionNumber;
+        uint32_t const* control;
         bool selectsRegion;
 
-        operator uint32_t() const { return value[*regionNumber % NUMBER_OF_REGIONS]; }
+        operator uint32_t() const
+        {
+            recordRegionAccess();
+            return value[regionNumber->value % NUMBER_OF_REGIONS];
+        }
 
         BankedRegister& operator=(uint32_t newValue)
         {
+            recordRegionAccess();
+            if ((*control & 1U) != 0U)
+            {
+                probes.regionWriteWhileEnabled = true;
+            }
             if (selectsRegion && ((newValue & (1U << 4U)) != 0U))
             {
-                *regionNumber = newValue & 0xFU;
+                regionNumber->value = newValue & 0xFU;
                 newValue &= ~(1U << 4U);
             }
-            value[*regionNumber % NUMBER_OF_REGIONS] = newValue;
+            value[regionNumber->value % NUMBER_OF_REGIONS] = newValue;
             return *this;
         }
     };
 
     uint32_t TYPE;
     uint32_t CTRL;
-    uint32_t RNR;
+    RegionNumberRegister RNR;
     BankedRegister RBAR;
     BankedRegister RASR;
 
@@ -59,9 +110,9 @@ struct MpuRegisters
     {
         TYPE = NUMBER_OF_REGIONS << 8U;
         CTRL = 0U;
-        RNR  = 0U;
-        RBAR = BankedRegister{{}, &RNR, true};
-        RASR = BankedRegister{{}, &RNR, false};
+        RNR  = RegionNumberRegister{0U};
+        RBAR = BankedRegister{{}, &RNR, &CTRL, true};
+        RASR = BankedRegister{{}, &RNR, &CTRL, false};
     }
 };
 

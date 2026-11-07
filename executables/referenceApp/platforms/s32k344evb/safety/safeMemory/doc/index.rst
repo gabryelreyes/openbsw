@@ -16,8 +16,9 @@ safeMemory (S32K344)
 
 The safeMemory module of the S32K344EVB protects the safety relevant RAM with the memory
 protection unit of the Cortex-M7 core. It offers the same API as the :ref:`safeMemory` module of
-the S32K148EVB, so the safety lifecycle, the ISR hooks and the ``safety`` console command work
-unchanged on both boards.
+the S32K148EVB, so the safety lifecycle, the ISR hooks and the ``safety`` console command are
+shared with that board (the safe IO parts of the console command have no effect here, as the safe
+IO monitoring is not ported).
 
 Key Features
 ------------
