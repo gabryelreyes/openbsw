@@ -1,0 +1,57 @@
+# *******************************************************************************
+# Copyright (c) 2026 Accenture
+#
+# This program and the accompanying materials are made available under the
+# terms of the Apache License Version 2.0 which is available at
+# https://www.apache.org/licenses/LICENSE-2.0
+#
+# SPDX-License-Identifier: Apache-2.0
+# *******************************************************************************
+
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+load("//bazel/config/build_variant:compatibility.bzl", "unit_test_only")
+
+# The header is split from the compiled target so that the host test can
+# build the driver against the register layout alone (see :ut_mcu).
+cc_library(
+    name = "bsp_emios_pwm_headers",
+    hdrs = ["include/emiosPwm/EmiosPwm.h"],
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+    deps = ["//libs/bsw/bsp"],
+)
+
+cc_library(
+    name = "bsp_emios_pwm",
+    srcs = ["src/emiosPwm/EmiosPwm.cpp"],
+    target_compatible_with = ["//bazel/platform/constraints/soc:s32k344"],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":bsp_emios_pwm_headers",
+        "//platforms/s32k3xx/bsp/bspMcu:bsp_mcu",
+    ],
+)
+
+# mcu/mcu.h of the host test: only the eMIOS register layout.
+cc_library(
+    name = "ut_mcu",
+    testonly = True,
+    hdrs = ["test/include/mcu/mcu.h"],
+    strip_include_prefix = "test/include",
+    deps = ["//platforms/s32k3xx/bsp/bspMcu:nxp_registers"],
+)
+
+cc_test(
+    name = "bsp_emios_pwm_test",
+    srcs = [
+        "src/emiosPwm/EmiosPwm.cpp",
+        "test/src/EmiosPwmTest.cpp",
+    ],
+    target_compatible_with = unit_test_only(),
+    deps = [
+        ":bsp_emios_pwm_headers",
+        ":ut_mcu",
+        "//libs/3rdparty/googletest:gtest_main",
+    ],
+)

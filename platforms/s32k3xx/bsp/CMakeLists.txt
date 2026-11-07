@@ -1,6 +1,7 @@
 if (NOT BUILD_EXECUTABLE STREQUAL "unitTest")
     add_subdirectory(bspAdc)
     add_subdirectory(bspClock)
+    add_subdirectory(bspEmiosPwm)
     add_subdirectory(bspFlexCan)
     add_subdirectory(bspInterruptsImpl)
     add_subdirectory(bspIo)

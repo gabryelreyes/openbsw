@@ -23,3 +23,14 @@ cc_library(
         "//libs/3rdparty/cmsis",
     ],
 )
+
+# Register layout headers of the NXP peripheral access layer. Unlike bsp_mcu
+# they build for the host, so drivers can be tested against register blocks
+# in memory.
+cc_library(
+    name = "nxp_registers",
+    hdrs = glob(["include/3rdparty/nxp/*.h"]),
+    defines = ["S32K344"],
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+)
