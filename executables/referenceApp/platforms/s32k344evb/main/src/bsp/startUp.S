@@ -183,6 +183,24 @@ Reset_Handler:
     bgt .LC2
 .LC3:
 
+/*     Loop to zero out the MPU protected BSS section (whole region including
+ *     the padding), which uses following symbols in linker script:
+ *      __MPU_BSS_START: start of the protected region. Must align to 4
+ *      __MPU_BSS_REGION_END: end of the protected region. Must align to 4
+ */
+    ldr r1, =__MPU_BSS_START
+    ldr r2, =__MPU_BSS_REGION_END
+
+    subs    r2, r1
+    ble .LC5
+
+    movs    r0, 0
+.LC4:
+    subs    r2, 4
+    str r0, [r1, r2]
+    bgt .LC4
+.LC5:
+
     cpsie   i               /* Unmask interrupts */
 
     bl    __libc_init_array

@@ -10,6 +10,13 @@ EXTERN(__bootHeader)
 HEAP_SIZE  = DEFINED(__heap_size__)  ? __heap_size__  : 0x00000200;
 STACK_SIZE = DEFINED(__stack_size__) ? __stack_size__ : 0x00000400;
 
+/* MPU protected RAM. The Cortex-M7 MPU needs power of two sized regions
+ * aligned to their size, so the protected RAM (.mpu_bss) and the safety task
+ * stack get one 2 KB region each. The sizes are mirrored by the safeMemory
+ * module (MemoryLocations). */
+MPU_BSS_REGION_SIZE     = 0x00000800;
+SAFETY_STACK_REGION_SIZE = 0x00000800;
+
 /* Memory Boundaries of S32K344
  *
  * The last 48 KB of the 4 MB program flash are reserved by the secure BAF
@@ -126,6 +133,32 @@ SECTIONS
   __etext = .;
   __DATA_ROM = .;
 
+  /* MPU Protected Data Sections (SRAM). The safety libraries (archives named
+   * libsafe*) must not contain preinitialized data: the sections below have no
+   * load address and are asserted empty at the end of this file.
+   * NOTE: the archive:member patterns must stay unquoted. GNU ld accepts both
+   * forms, but ld.lld treats a quoted "*libsafe*:*" as a literal file name and
+   * silently matches nothing, which would leave the MPU regions empty. */
+  .mpu_data :
+  {
+    . = ALIGN(32);
+    __MPU_DATA_START = .;
+    KEEP(*libsafe*:*(.data))
+    KEEP(*libsafe*:*(.data*))
+    . = ALIGN(32);
+    __MPU_DATA_END = .;
+  } > MainRAM
+
+  .mpu_rodata :
+  {
+    . = ALIGN(32);
+    __MPU_RODATA_START = .;
+    KEEP(*libsafe*:*(.rodata))
+    KEEP(*libsafe*:*(.rodata*))
+    . = ALIGN(32);
+    __MPU_RODATA_END = .;
+  } > MainRAM
+
   /* Initialized Data Section (SRAM) */
   .data : AT(__DATA_ROM)
   {
@@ -141,6 +174,32 @@ SECTIONS
 
   ___data_size = __data_end__ - __data_start__;
   __USED_FLASH_END = __DATA_ROM + ___data_size;
+
+  /* MPU Protected BSS Section (SRAM). Holds the uninitialized data of the
+   * safety libraries, write protected by the MPU (safeMemory module). The
+   * section is padded to the region size so that nothing else shares the
+   * protected region. Zeroed by the startup code. */
+  .mpu_bss (NOLOAD) : ALIGN(MPU_BSS_REGION_SIZE)
+  {
+    __MPU_BSS_START = .;
+    *libsafe*:*(.bss)
+    *libsafe*:*(.bss*)
+    *libsafe*:*(COMMON)
+    . = ALIGN(4);
+    __MPU_BSS_END = .;
+    . = __MPU_BSS_START + MPU_BSS_REGION_SIZE;
+    __MPU_BSS_REGION_END = .;
+  } > MainRAM
+
+  /* Safety Task Stack (SRAM). The stack object of the safety task (safetyStack
+   * in the application) gets its own MPU region, which requires the region
+   * alignment that the .bss section cannot provide. */
+  .safety_stack (NOLOAD) : ALIGN(SAFETY_STACK_REGION_SIZE)
+  {
+    __SAFETY_STACK_START = .;
+    KEEP(*(.bss.safetyStack))
+    __SAFETY_STACK_END = .;
+  } > MainRAM
 
   /* Uninitialized Data Section - BSS (SRAM) */
   .bss :
@@ -191,3 +250,11 @@ __FLASH_START         = PFLASH_START;
 __FLASH_END           = PFLASH_END;
 __USED_FLASH_SIZE     = __USED_FLASH_END - __FLASH_START;
 __FREE_FLASH_SIZE     = __FLASH_END - __USED_FLASH_END;
+
+/* Safety Assertions */
+ASSERT(__MPU_DATA_START == __MPU_DATA_END, "safety code must not have preinitialized data");
+ASSERT(__MPU_RODATA_START == __MPU_RODATA_END, "safety code must not have preinitialized rodata");
+ASSERT((MPU_BSS_REGION_SIZE & (MPU_BSS_REGION_SIZE - 1)) == 0, "MPU_BSS_REGION_SIZE must be a power of two");
+ASSERT((SAFETY_STACK_REGION_SIZE & (SAFETY_STACK_REGION_SIZE - 1)) == 0, "SAFETY_STACK_REGION_SIZE must be a power of two");
+ASSERT(__MPU_BSS_END - __MPU_BSS_START <= MPU_BSS_REGION_SIZE, "protected RAM exceeds the MPU region size");
+ASSERT(__SAFETY_STACK_END - __SAFETY_STACK_START == SAFETY_STACK_REGION_SIZE, "safety stack must fill its MPU region exactly");
