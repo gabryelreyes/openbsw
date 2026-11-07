@@ -42,10 +42,17 @@ The platform provides a Cortex-M7 image with no regression to the existing platf
 - FlexCAN0 at 500 kbit/s with the docan transport and UDS stack,
 - lifecycle management with the safety supervisor,
 - digital IO (RGB LED outputs, user buttons SW5 and SW6) and the ADC (on-board potentiometer on
-  PTA11, ADC1 channel S10) with the ``in``, ``out`` and ``adc`` console commands.
+  PTA11, ADC1 channel S10) with the ``in``, ``out`` and ``adc`` console commands,
+- memory protection of the safety RAM and the safety task stack with the Cortex-M7 core MPU
+  (:ref:`s32k344_safeMemory`), the MPU hooks around the CAN ISR, the fault handlers
+  (MemManage, HardFault, BusFault, UsageFault log the fault status registers and reset) and
+  the ``safety`` console command group (``safety mpu`` provokes an MPU violation; ``safety prt``
+  reports a failed write protection and ``safety dst``/``est`` only toggle the ``SAFETY_TEST``
+  pad, since the safe IO monitoring is not ported; ``safety wdg`` hangs the board while the
+  watchdog is not available).
 
-Not yet available: PWM, Ethernet, the middleware demo, the watchdog, the MPU and the persistent
-storage. The corresponding ``PLATFORM_SUPPORT_*`` options are therefore switched off in
+Not yet available: PWM, Ethernet, the middleware demo, the watchdog, the ROM check and the
+persistent storage. The corresponding ``PLATFORM_SUPPORT_*`` options are therefore switched off in
 ``executables/referenceApp/platforms/s32k344evb/Options.cmake`` and get enabled as the drivers
 become available. Open items are marked with ``TODO`` comments in the sources.
 
@@ -108,7 +115,7 @@ Memory map
 
    "Program flash", "0x00400000", "0x007F3FFF", "Boot header, vector table and application (last 48 KB reserved by the BAF)"
    "DTCM", "0x20000000", "0x2001FFFF", "Main stack"
-   "System SRAM", "0x20400000", "0x2044FFFF", "Data, BSS and heap"
+   "System SRAM", "0x20400000", "0x2044FFFF", "Data, MPU protected safety RAM (``.mpu_bss``, 2 KB region), safety task stack (``.safety_stack``, 2 KB region), BSS and heap"
 
 Connections
 -----------
@@ -121,6 +128,7 @@ Connections
    "PTA16", "OUT, ALT 5", "LPUART6_TX", "Console (OpenSDA VCOM)"
    "PTA6", "IN, IMCR 512 = 2", "CAN0_RX", "FlexCAN 0"
    "PTA7", "OUT, ALT 4", "CAN0_TX", "FlexCAN 0"
+   "PTE22", "IN, GPIO", "SAFETY_TEST", "Safety demo pin (J38 pin 7), no connection needed"
 
 Notes
 -----

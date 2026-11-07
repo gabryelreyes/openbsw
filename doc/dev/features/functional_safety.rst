@@ -35,11 +35,13 @@ specific features and must be developed according to the safety manual of the co
 requirements and stakeholder needs.
 
 The implementation of e.g. MPU, ECC or watchdog in ReferenceApp is specific to S32K1XX platform.
-The platform specific safety modules (watchdog, MPU, ROM check, safe IO and safe memory) are not yet
-ported to the S32K3XX platform. The S32K344EVB reference application only provides a
-``SafetyManager`` in ``executables/referenceApp/platforms/s32k344evb/safety/safeLifecycle`` and
-runs with ``PLATFORM_SUPPORT_WATCHDOG``, ``PLATFORM_SUPPORT_MPU`` and
-``PLATFORM_SUPPORT_ROM_CHECK`` switched off.
+On the S32K3XX platform the memory protection is ported: the S32K344EVB reference application
+provides a ``SafetyManager`` and the ISR hooks in
+``executables/referenceApp/platforms/s32k344evb/safety/safeLifecycle`` and the
+:ref:`s32k344_safeMemory` module, which protects the safety RAM and the safety task stack with
+the Cortex-M7 core MPU (``PLATFORM_SUPPORT_MPU``). The watchdog, the ROM check, the ECC error
+handling and the safe IO monitoring are not yet ported; ``PLATFORM_SUPPORT_WATCHDOG`` and
+``PLATFORM_SUPPORT_ROM_CHECK`` are switched off on the S32K344EVB.
 
 Code Partition
 --------------
@@ -75,7 +77,8 @@ The safety implementation consists of following modules:
    * - :ref:`safeMemory`
      - Implements the MPU, defines the access rights for safety RAM and stack memory regions using
        MPU. Provides ECC support for RAM and flash memory and includes a ROM check
-       that calculates the CRC for specific ROM regions.
+       that calculates the CRC for specific ROM regions. The :ref:`s32k344_safeMemory` variant
+       implements the MPU part with the Cortex-M7 core MPU.
    * - :ref:`safeLifecycle`
      - This is the central point where all the initialization and function calls of the safety
        relevant components happen.
@@ -164,6 +167,11 @@ write access to the protected RAM and safety stack regions before the execution 
 write access to these regions after the ISR execution is complete. Every data written into those
 sections before MPU is enabled, is not reliable. So, initialization of safety applications must be
 done after MPU init.
+
+On a core MPU (ARMv7-M, S32K344) the protected RAM and the safety task stack are power of two
+sized regions aligned to their size; the linker script of the board reserves and asserts them.
+Statics of the safety libraries must be zero initialized, and ISRs and shutdown paths must not
+write them: a write outside the safety shell or the scoped unlock raises a MemManage fault.
 
 IOs
 +++

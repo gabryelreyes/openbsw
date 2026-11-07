@@ -50,8 +50,13 @@ S32K148EVB
 S32K344EVB
 ++++++++++
 
-The board level modules in ``executables/referenceApp/platforms/s32k344evb`` have no module
-documentation yet. See :ref:`s32k344evb_overview` for an overview of the platform.
+See :ref:`s32k344evb_overview` for an overview of the platform.
+
+.. toctree::
+    :maxdepth: 1
+    :glob:
+
+    ../../../executables/referenceApp/platforms/s32k344evb/**/doc/index
 
 STM32 Nucleo
 ++++++++++++
