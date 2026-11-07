@@ -19,6 +19,9 @@ if (NOT BUILD_EXECUTABLE STREQUAL "unitTest")
     # BSP modules
     add_subdirectory(bsp)
 
+    # Safety modules
+    add_subdirectory(safety)
+
     # ETL implementation
     add_subdirectory(etlImpl)
 endif ()

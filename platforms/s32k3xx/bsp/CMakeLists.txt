@@ -19,5 +19,6 @@ if (NOT BUILD_EXECUTABLE STREQUAL "unitTest")
                   bspInterruptsImpl
                   bspIo
                   bspMcu
-                  bspUart)
+                  bspUart
+                  safeBspMcuWatchdog)
 endif ()
