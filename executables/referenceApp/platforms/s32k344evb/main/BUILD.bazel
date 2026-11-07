@@ -104,6 +104,11 @@ cc_library(
             "//executables/referenceApp/platforms/s32k344evb/safety/safeMemory:safe_memory",
         ],
         "//conditions:default": [],
+    }) + select({
+        "//bazel/config/features:watchdog_enabled": [
+            "//executables/referenceApp/safety/safeWatchdog:safe_watchdog",
+        ],
+        "//conditions:default": [],
     }),
     strip_include_prefix = "include",
     target_compatible_with = ["//bazel/platform/constraints/soc:s32k344"],

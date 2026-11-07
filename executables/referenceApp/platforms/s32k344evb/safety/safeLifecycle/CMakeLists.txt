@@ -15,3 +15,7 @@ target_link_libraries(safeLifecycle PRIVATE safeSupervisor safeUtils)
 if (PLATFORM_SUPPORT_MPU)
     target_link_libraries(safeLifecycle PRIVATE safeMemory bspInterrupts bspMcu)
 endif ()
+
+if (PLATFORM_SUPPORT_WATCHDOG)
+    target_link_libraries(safeLifecycle PRIVATE safeWatchdog)
+endif ()

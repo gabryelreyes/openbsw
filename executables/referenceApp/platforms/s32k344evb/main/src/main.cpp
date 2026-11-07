@@ -31,6 +31,15 @@
 #include <safeMemory/SafetyShell.h>
 #endif
 
+#ifdef PLATFORM_SUPPORT_WATCHDOG
+#include <safeWatchdog/SafeWatchdog.h>
+
+#include <cinttypes>
+#include <cstdio>
+
+extern ::safety::SafeWatchdog safeWatchdog;
+#endif
+
 extern void app_main();
 
 extern "C"
@@ -42,8 +51,10 @@ extern "C"
 void boardInit()
 {
     /* Disable the SWT0 watchdog, which is enabled out of reset when booting
-     * through the debugger. A safety watchdog concept follows with the
-     * safety extension. */
+     * through the debugger (boot ROM default timeout 25 ms). With
+     * PLATFORM_SUPPORT_WATCHDOG main() configures and enables it again; a
+     * reset by the watchdog passes here as well, so the escalation counter
+     * below is cleared on every boot. */
     if ((IP_SWT_0->CR & SWT_CR_SLK_MASK) != 0U)
     {
         IP_SWT_0->SR = 0xC520U;
@@ -130,6 +141,40 @@ namespace systems
 } // namespace systems
 #endif // PLATFORM_SUPPORT_CAN
 
+namespace
+{
+/**
+ * Starts the SWT0 watchdog as early as possible; from here on the safety
+ * cyclic must service it. The SWT has no counter test mode, so there is no
+ * watchdog startup test on this platform.
+ */
+void enableWatchdog()
+{
+#ifdef PLATFORM_SUPPORT_WATCHDOG
+    safeWatchdog.enableMcuWatchdog();
+#endif
+}
+
+/**
+ * Prints the reset cause: the MC_RGM destructive (DES) and functional (FES)
+ * reset status, e.g. FES bit 6 SWT0_RST for a reset by the watchdog, bit 29
+ * SW_FUNC for softwareSystemReset(). The flags are sticky until a power-on
+ * reset, so they are cleared (write 1 to clear) once printed: the next boot
+ * reports only its own cause.
+ */
+void printResetCause()
+{
+#ifdef PLATFORM_SUPPORT_WATCHDOG
+    uint32_t const destructiveStatus = IP_MC_RGM->DES;
+    uint32_t const functionalStatus  = IP_MC_RGM->FES;
+    printf(
+        "main(RGM::DES 0x%" PRIx32 " FES 0x%" PRIx32 ")\r\n", destructiveStatus, functionalStatus);
+    IP_MC_RGM->DES = destructiveStatus;
+    IP_MC_RGM->FES = functionalStatus;
+#endif
+}
+} // namespace
+
 int main()
 {
 #ifdef PLATFORM_SUPPORT_MPU
@@ -139,11 +184,14 @@ int main()
     {
         ::safety::SafetyShell const safetyShell;
         ::safety::safeSupervisorConstructor.construct();
+        enableWatchdog();
     }
 #else
     ::safety::safeSupervisorConstructor.construct();
+    enableWatchdog();
 #endif
     ::platform::staticBsp.init();
+    printResetCause();
     app_main(); // entry point for the generic part
     return (1); // we never reach this point
 }

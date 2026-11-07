@@ -21,6 +21,14 @@
 #include <safeMemory/SafetyShell.h>
 #endif
 
+#ifdef PLATFORM_SUPPORT_WATCHDOG
+#include <safeWatchdog/SafeWatchdog.h>
+
+// Enabled in main(); SafetyManager::init() enables it again with a fresh timeout and
+// SafetyManager::cyclic() services it.
+::safety::SafeWatchdog safeWatchdog;
+#endif
+
 namespace safety
 {
 
@@ -34,7 +42,12 @@ void SafetyManager::init()
     {
         SafetyShell const safetyShell;
         resetCounterSafeIsrHook();
+#ifdef PLATFORM_SUPPORT_WATCHDOG
+        safeWatchdog.init();
+#endif
     }
+#elif defined(PLATFORM_SUPPORT_WATCHDOG)
+    safeWatchdog.init();
 #endif
 }
 
@@ -56,6 +69,16 @@ void SafetyManager::cyclic()
 #endif
     supervisor.safetyManagerSequenceMonitor.hit(
         SafeSupervisor::SafetyManagerSequence::SAFETY_MANAGER_ENTER);
+
+#ifdef PLATFORM_SUPPORT_WATCHDOG
+    ++_counter;
+    if (_counter >= WATCHDOG_CYCLIC_COUNTER)
+    {
+        supervisor.safeWatchdogSequenceMonitor.hit(SafeSupervisor::EnterLeaveSequence::ENTER);
+        safeWatchdog.cyclic();
+        _counter = 0U;
+    }
+#endif
 
     // Cyclic safety checks
 #ifdef PLATFORM_SUPPORT_MPU

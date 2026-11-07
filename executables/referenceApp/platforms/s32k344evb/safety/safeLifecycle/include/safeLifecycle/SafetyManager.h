@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace safety
 {
 
@@ -21,6 +23,14 @@ public:
     void run();
     void shutdown();
     void cyclic();
+
+#ifdef PLATFORM_SUPPORT_WATCHDOG
+private:
+    // The safe watchdog cyclic runs every WATCHDOG_CYCLIC_COUNTER-th safety cycle (80 ms with
+    // the 10 ms cycle), which services the watchdog three times within its 250 ms timeout.
+    static constexpr uint8_t WATCHDOG_CYCLIC_COUNTER = 8U;
+    uint16_t _counter                                = 0U;
+#endif
 };
 
 } // namespace safety
