@@ -73,6 +73,11 @@ public:
 
     struct Config
     {
+        /**
+         * Leave debug mode at init (FS_STATES.EXIT_DBG_MODE): the window is
+         * enforced from then on, so a halted core gets reset by the FS26.
+         */
+        bool exitDebugMode;
         /** Release FS0B once the fault error counter has reached 0. */
         bool releaseFs0b;
         /** Good refreshes required before the release is attempted (WD_RFR_LIMIT + 1). */
@@ -140,6 +145,9 @@ public:
     Fs26Device& getDevice() { return _device; }
 
     Fs26Device const& getDevice() const { return _device; }
+
+    static char const* toString(State state);
+    static char const* toString(FailReason reason);
 
 private:
     static constexpr uint32_t GOTO_INIT_POLLS = 20U;

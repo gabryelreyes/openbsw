@@ -33,7 +33,7 @@ Fs26Watchdog::InitConfig const INIT_CONFIG = {{
     {reg::FS_WDW_DURATION, 0x804BU, 0x7FB4U, 0xFFFFU},
 }};
 
-Fs26Watchdog::Config const CONFIG = {true, 7U, 3U, 10U};
+Fs26Watchdog::Config const CONFIG = {false, true, 7U, 3U, 10U};
 
 struct Fs26WatchdogTest : ::testing::Test
 {
@@ -167,6 +167,22 @@ TEST_F(Fs26WatchdogTest, initInDebugModeReportsDebug)
     // No release in debug mode (FS0B cannot be released there).
     EXPECT_EQ(0U, spi.releases);
     EXPECT_FALSE(watchdog.getDiagnostics().fs0bReleased);
+}
+
+TEST_F(Fs26WatchdogTest, initCanLeaveDebugMode)
+{
+    spi.debugMode               = true;
+    Fs26Watchdog::Config config = CONFIG;
+    config.exitDebugMode        = true;
+    ASSERT_TRUE(watchdog.init(INIT_CONFIG, config));
+    EXPECT_FALSE(spi.debugMode);
+    EXPECT_EQ(State::NORMAL, watchdog.getState());
+    EXPECT_FALSE(watchdog.getDiagnostics().debugMode);
+    EXPECT_NE(0U, watchdog.getDiagnostics().fsStatesAtInit & fsStates::DBG_MODE);
+    EXPECT_EQ(0U, watchdog.getDiagnostics().fsStates & fsStates::DBG_MODE);
+    // Not in debug mode any more: FS0B gets released like in normal mode.
+    refreshTimes(10U);
+    EXPECT_TRUE(watchdog.getDiagnostics().fs0bReleased);
 }
 
 TEST_F(Fs26WatchdogTest, initRejectsASimpleWatchdogDevice)

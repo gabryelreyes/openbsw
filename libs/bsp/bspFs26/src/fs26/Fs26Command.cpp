@@ -30,29 +30,6 @@ Fs26Command::Fs26Command(Fs26Watchdog const& watchdog, ISpi& spi)
 : _watchdog(watchdog), _device(spi)
 {}
 
-char const* Fs26Command::stateName(Fs26Watchdog::State const state)
-{
-    switch (state)
-    {
-        case Fs26Watchdog::State::NORMAL:   return "NORMAL";
-        case Fs26Watchdog::State::DEBUG:    return "DEBUG";
-        case Fs26Watchdog::State::DEGRADED: return "DEGRADED";
-        case Fs26Watchdog::State::FAILED:   return "FAILED";
-        default:                            return "UNINIT";
-    }
-}
-
-char const* Fs26Command::failReasonName(Fs26Watchdog::FailReason const reason)
-{
-    switch (reason)
-    {
-        case Fs26Watchdog::FailReason::SPI_LINK:           return "spi link";
-        case Fs26Watchdog::FailReason::UNSUPPORTED_DEVICE: return "unsupported device";
-        case Fs26Watchdog::FailReason::REFRESH:            return "refresh";
-        default:                                           return "none";
-    }
-}
-
 void Fs26Command::executeCommand(CommandContext& context, uint8_t const idx)
 {
     // SharedStringWriter::printf is variadic by design.
@@ -93,8 +70,8 @@ void Fs26Command::executeCommand(CommandContext& context, uint8_t const idx)
             SharedStringWriter out(context);
             static_cast<void>(out.printf(
                 "FS26 state %s (fail reason %s)\r\n",
-                stateName(d.state),
-                failReasonName(d.failReason)));
+                Fs26Watchdog::toString(d.state),
+                Fs26Watchdog::toString(d.failReason)));
             static_cast<void>(out.printf(
                 "  debug mode %u, init_fs seen %u, config mismatch %u, fs0b released %u\r\n",
                 d.debugMode ? 1U : 0U,

@@ -17,13 +17,19 @@
 #include "outputManager/OutputTester.h"
 #include "tester/AnalogTester.h"
 
+#ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
+#include "fs26/Fs26Command.h"
+#endif
+
 namespace systems
 {
 
 /**
  * Runs the cyclic part of the static BSP and provides the console commands
  * for the digital inputs ("in"), the digital outputs ("out") and the analog
- * inputs ("adc").
+ * inputs ("adc"), plus the FS26 system basis chip ("fs26") when the SBC
+ * watchdog is enabled. Before an orderly shutdown it returns the FS26 to
+ * INIT_FS so the next boot can configure it again.
  */
 class BspSystem
 : public ::lifecycle::SingleContextLifecycleComponent
@@ -48,6 +54,10 @@ private:
     ::console::AsyncCommandWrapper _asyncAnalogTester;
     ::console::AsyncCommandWrapper _asyncDigitalInputTester;
     ::console::AsyncCommandWrapper _asyncOutputTester;
+#ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
+    ::fs26::Fs26Command _fs26Command;
+    ::console::AsyncCommandWrapper _asyncFs26Command;
+#endif
 };
 
 } // namespace systems

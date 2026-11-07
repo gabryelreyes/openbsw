@@ -34,7 +34,7 @@ Fs26Watchdog::InitConfig const INIT_CONFIG = {{
     {reg::FS_WDW_DURATION, 0x804BU, 0x7FB4U, 0xFFFFU},
 }};
 
-Fs26Watchdog::Config const CONFIG = {true, 7U, 3U, 10U};
+Fs26Watchdog::Config const CONFIG = {false, true, 7U, 3U, 10U};
 
 struct Fs26CommandTest : ::testing::Test
 {

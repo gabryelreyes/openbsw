@@ -17,6 +17,12 @@
 #include "mcu/mcu.h"
 #include "outputManager/Output.h"
 
+#ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
+#include "bsp/Lpspi.h"
+#include "bsp/sbc/Fs26Spi.h"
+#include "fs26/Fs26Watchdog.h"
+#endif
+
 namespace bios
 {
 
@@ -85,7 +91,17 @@ public:
 
     bios::IEcuPowerStateController& getPowerStateController() { return _powerStateController; }
 
+#ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
+    ::fs26::Fs26Watchdog& getSbcWatchdog() { return _sbcWatchdog; }
+
+    ::fs26::ISpi& getSbcSpi() { return _sbcSpiLink; }
+#endif
+
 private:
+#ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
+    void initSbc();
+#endif
+
     class DummyEcuPowerStateController : public bios::IEcuPowerStateController
     {
     public:
@@ -116,4 +132,9 @@ private:
     bios::Output _output;
     bios::DigitalInput _digitalInput;
     bios::AnalogInput _adc;
+#ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
+    ::bsp::Lpspi _sbcSpi;
+    ::bios::Fs26Spi _sbcSpiLink{_sbcSpi};
+    ::fs26::Fs26Watchdog _sbcWatchdog{_sbcSpiLink};
+#endif
 };

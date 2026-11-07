@@ -25,6 +25,29 @@ Fs26Watchdog::Fs26Watchdog(ISpi& spi)
 , _goodRefreshes(0U)
 {}
 
+char const* Fs26Watchdog::toString(State const state)
+{
+    switch (state)
+    {
+        case State::NORMAL:   return "NORMAL";
+        case State::DEBUG:    return "DEBUG";
+        case State::DEGRADED: return "DEGRADED";
+        case State::FAILED:   return "FAILED";
+        default:              return "UNINIT";
+    }
+}
+
+char const* Fs26Watchdog::toString(FailReason const reason)
+{
+    switch (reason)
+    {
+        case FailReason::SPI_LINK:           return "spi link";
+        case FailReason::UNSUPPORTED_DEVICE: return "unsupported device";
+        case FailReason::REFRESH:            return "refresh";
+        default:                             return "none";
+    }
+}
+
 void Fs26Watchdog::fail(FailReason const reason)
 {
     _diag.state      = State::FAILED;
@@ -99,9 +122,14 @@ bool Fs26Watchdog::init(InitConfig const& initConfig, Config const& config)
     }
     clearDiagnosticFlags();
 
+    if (_config.exitDebugMode && _diag.debugMode)
+    {
+        (void)_device.write(reg::FS_STATES, fsStates::EXIT_DBG_MODE);
+    }
     if (_device.read(reg::FS_STATES, states))
     {
-        _diag.fsStates = states;
+        _diag.fsStates  = states;
+        _diag.debugMode = (states & fsStates::DBG_MODE) != 0U;
         if ((states & fsStates::REG_CORRUPT) != 0U)
         {
             configOk = false;

@@ -26,6 +26,12 @@ target_link_libraries(
             startUp
     PUBLIC bspInputManager bspOutputManager)
 
+if (PLATFORM_SUPPORT_SBC_WATCHDOG)
+    # StaticBsp.h exposes the FS26 watchdog and its SPI link.
+    target_link_libraries(main PUBLIC bspConfiguration bspFs26 bspInterrupts
+                                      bspLpspi)
+endif ()
+
 if (BUILD_TARGET_RTOS STREQUAL "FREERTOS")
     target_link_libraries(main PRIVATE freeRtosCm7SysTick)
     add_library(osHooks src/osHooks/freertos/osHooks.cpp)

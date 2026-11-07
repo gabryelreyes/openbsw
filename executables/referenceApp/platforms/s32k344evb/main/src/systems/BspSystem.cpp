@@ -24,6 +24,10 @@ BspSystem::BspSystem(::async::ContextType const context, StaticBsp& staticBsp)
 , _asyncAnalogTester(_analogTester, context)
 , _asyncDigitalInputTester(_digitalInputTester, context)
 , _asyncOutputTester(_outputTester, context)
+#ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
+, _fs26Command(staticBsp.getSbcWatchdog(), staticBsp.getSbcSpi())
+, _asyncFs26Command(_fs26Command, context)
+#endif
 {}
 
 void BspSystem::init() { transitionDone(); }
@@ -37,6 +41,11 @@ void BspSystem::run()
 void BspSystem::shutdown()
 {
     _timeout.cancel();
+#ifdef PLATFORM_SUPPORT_SBC_WATCHDOG
+    // The shared safety system does not call into the board on shutdown, so
+    // the FS26 is returned to INIT_FS from here. Refreshes stop afterwards.
+    (void)_staticBsp.getSbcWatchdog().prepareReset();
+#endif
     transitionDone();
 }
 

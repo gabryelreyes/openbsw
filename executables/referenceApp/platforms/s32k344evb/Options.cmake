@@ -48,3 +48,6 @@ set(PLATFORM_SUPPORT_ROM_CHECK
 set(PLATFORM_SUPPORT_MIDDLEWARE
     OFF
     CACHE BOOL "Turn middleware service demo support on or off" FORCE)
+set(PLATFORM_SUPPORT_SBC_WATCHDOG
+    OFF
+    CACHE BOOL "Turn the FS26 system basis chip watchdog on or off" FORCE)

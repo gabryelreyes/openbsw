@@ -34,9 +34,6 @@ protected:
     void executeCommand(::util::command::CommandContext& context, uint8_t idx) override;
 
 private:
-    static char const* stateName(Fs26Watchdog::State state);
-    static char const* failReasonName(Fs26Watchdog::FailReason reason);
-
     Fs26Watchdog const& _watchdog;
     Fs26Device _device;
 };

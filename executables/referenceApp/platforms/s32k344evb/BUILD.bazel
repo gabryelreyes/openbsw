@@ -1,0 +1,36 @@
+# *******************************************************************************
+# Copyright (c) 2026 Accenture
+#
+# This program and the accompanying materials are made available under the
+# terms of the Apache License Version 2.0 which is available at
+# https://www.apache.org/licenses/LICENSE-2.0
+#
+# SPDX-License-Identifier: Apache-2.0
+# *******************************************************************************
+
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+# Board-local feature flag for the FS26 system basis chip watchdog, the
+# counterpart of PLATFORM_SUPPORT_SBC_WATCHDOG in Options.cmake. Set with
+# --//executables/referenceApp/platforms/s32k344evb:sbc_watchdog=true.
+bool_flag(
+    name = "sbc_watchdog",
+    build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "sbc_watchdog_enabled",
+    flag_values = {":sbc_watchdog": "true"},
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "sbc_watchdog_defines",
+    defines = select({
+        ":sbc_watchdog_enabled": ["PLATFORM_SUPPORT_SBC_WATCHDOG=1"],
+        "//conditions:default": [],
+    }),
+    visibility = ["//visibility:public"],
+)
