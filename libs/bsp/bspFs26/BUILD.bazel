@@ -1,0 +1,44 @@
+# *******************************************************************************
+# Copyright (c) 2026 Accenture
+#
+# This program and the accompanying materials are made available under the
+# terms of the Apache License Version 2.0 which is available at
+# https://www.apache.org/licenses/LICENSE-2.0
+#
+# SPDX-License-Identifier: Apache-2.0
+# *******************************************************************************
+
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+load("//bazel/config/build_variant:compatibility.bzl", "unit_test_only")
+
+cc_library(
+    name = "bsp_fs26",
+    srcs = [
+        "src/fs26/Frame.cpp",
+        "src/fs26/Fs26Device.cpp",
+    ],
+    hdrs = [
+        "include/fs26/Frame.h",
+        "include/fs26/Fs26Device.h",
+        "include/fs26/Fs26Registers.h",
+        "include/fs26/ISpi.h",
+    ],
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+)
+
+cc_test(
+    name = "bsp_fs26_test",
+    srcs = [
+        "test/include/FakeSpi.h",
+        "test/src/FrameTest.cpp",
+        "test/src/Fs26DeviceTest.cpp",
+    ],
+    includes = ["test/include"],
+    target_compatible_with = unit_test_only(),
+    deps = [
+        ":bsp_fs26",
+        "//libs/3rdparty/googletest:gtest_main",
+    ],
+)
