@@ -74,6 +74,7 @@ class Repo:
     def __init__(self, root: Path, overlay: dict = None):
         self.root = Path(root)
         self.overlay = dict(overlay or {})
+        self._memo = {}
 
     # --- files -----------------------------------------------------------------------
 
@@ -139,7 +140,9 @@ class Repo:
         return files
 
     def _presets(self, key: str) -> list:
-        presets = []
+        if key in self._memo:
+            return self._memo[key]
+        presets = self._memo.setdefault(key, [])
         for rel in self._preset_files():
             try:
                 presets += json.loads(self.text(rel) or "{}").get(key, [])
@@ -173,7 +176,8 @@ class Repo:
 
         return resolve(name, frozenset())
 
-    def _cache(self, name: str) -> dict:
+    def cache_variables(self, name: str) -> dict:
+        """Cache variables of a configure preset as strings, inherited ones included."""
         variables = self.configure_preset(name).get("cacheVariables", {})
         return {
             k: str(v.get("value", "") if isinstance(v, dict) else v)
@@ -184,8 +188,8 @@ class Repo:
         return [
             name
             for name in sorted(self.preset_names("configure"))
-            if self._cache(name).get("BUILD_EXECUTABLE") == "unitTest"
-            and self._cache(name).get("OPENBSW_PLATFORM") == mcu
+            if self.cache_variables(name).get("BUILD_EXECUTABLE") == "unitTest"
+            and self.cache_variables(name).get("OPENBSW_PLATFORM") == mcu
         ]
 
     def board_presets(self, board: str) -> dict:
@@ -195,7 +199,7 @@ class Repo:
         for preset in self._presets("configurePresets"):
             if preset.get("hidden"):
                 continue
-            cache = self._cache(preset["name"])
+            cache = self.cache_variables(preset["name"])
             if (
                 cache.get("BUILD_EXECUTABLE") == "referenceApp"
                 and cache.get("BUILD_TARGET_PLATFORM", "").lower() == board
