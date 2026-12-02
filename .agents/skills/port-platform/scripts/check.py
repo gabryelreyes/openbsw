@@ -28,7 +28,7 @@ from pathlib import Path
 
 from build import run_builds, toolchain_info
 from repo import Repo, find_root
-from steps import STEPS, Context, Finding, Result, Step, board_dir, boards, mcu_dir
+from steps import STEPS, Context, Finding, Result, Step, board_dir, boards, boards_of, mcu_dir
 
 
 BUILD_STEP = Step("build", "Builds and unit tests", "AGENTS.md (Verification Steps)", None)
@@ -53,14 +53,21 @@ def resolve_context(repo: Repo, mcu, board, socs) -> Context:
             )
     ctx = Context(mcu, board or None, tuple(socs))
     if not socs:
-        found = set()
-        for name in boards(repo, ctx):
-            for platform in repo.firmware_platforms(name):
-                for constraint in platform.constraint_values:
-                    if "/constraints/soc:" in constraint:
-                        found.add(constraint.rsplit(":", 1)[1])
+        # A new board has no Bazel platform yet: then the MCU port is judged by the SoCs of
+        # the boards that already use it.
+        found = _socs(repo, boards(repo, ctx)) or _socs(repo, boards_of(repo, mcu))
         ctx = Context(mcu, board or None, tuple(sorted(found)))
     return ctx
+
+
+def _socs(repo: Repo, board_names) -> set:
+    found = set()
+    for name in board_names:
+        for platform in repo.firmware_platforms(name):
+            for constraint in platform.constraint_values:
+                if "/constraints/soc:" in constraint:
+                    found.add(constraint.rsplit(":", 1)[1])
+    return found
 
 
 def run(repo: Repo, ctx: Context) -> list:
