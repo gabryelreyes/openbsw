@@ -40,7 +40,7 @@ File Tree
     │   └── + <mcu>/
     │       ├── + CMakeLists.txt                  CMake entry of the MCU port
     │       ├── + cmake/
-    │       │   └── + <chip>.cmake                chip family, defines, startup file
+    │       │   └── + <chip>.cmake                for several chips: defines, startup file
     │       ├── + bsp/
     │       │   ├── + CMakeLists.txt              driver list, unit-test subset
     │       │   ├── + bspMcu/                     registers, startup, reset
@@ -109,7 +109,8 @@ Files and Interfaces
       - always
     * - ``bspTimer``
       - ``bsp/timer/SystemTimer.h``: ``initSystemTimer()``, ``getSystemTicks*()``,
-        ``getSystemTime*()``, ``sysDelayUs()``, ``getFastTicks*()``
+        ``getSystemTime*()``, ``sysDelayUs()``, ``getFastTicks*()``. May be implemented by
+        the board instead (``s32k148evb``: ``bspConfiguration/.../SystemTimer.cpp``)
       - always
     * - ``bspInterruptsImpl``
       - ``interrupts/suspendResumeAllInterrupts.h`` (per RTOS),
@@ -165,9 +166,10 @@ CMake
     variable, add the RTOS port matching ``BUILD_TARGET_RTOS``, ``bsp``, ``etlImpl``,
     ``safety`` and ``hardFaultHandler``. Reached through ``platforms/CMakeLists.txt``, which
     adds ``platforms/${OPENBSW_PLATFORM}``."
-    "``platforms/<mcu>/cmake/<chip>.cmake``", "Set chip family variables, device define,
-    startup file and peripheral variants (for example ``CAN_TYPE``). Fail with
-    ``FATAL_ERROR`` for an unknown chip."
+    "``platforms/<mcu>/cmake/<chip>.cmake``", "Only if the port supports more than one chip
+    (``s32k1xx`` has none). Set chip family variables, device define, startup file and
+    peripheral variants (for example ``CAN_TYPE``). Fail with ``FATAL_ERROR`` for an unknown
+    chip."
     "``platforms/<mcu>/bsp/CMakeLists.txt``", "Add every driver. For unit tests add only
     drivers that build on host. Optionally provide an aggregate ``INTERFACE`` library
     (``socBsp``) for the board."
@@ -248,8 +250,8 @@ Always set up the build system first, then add the drivers one at a time. Every 
 with a green local build and unit-test run.
 
 #. **Skeleton.** Create ``platforms/<mcu>/CMakeLists.txt``, ``bsp/CMakeLists.txt``,
-   ``unitTest/CMakeLists.txt`` and ``cmake/<chip>.cmake``. Add the unit-test presets and
-   the root ``CMakeLists.txt`` branch.
+   ``unitTest/CMakeLists.txt`` and, for several chips, ``cmake/<chip>.cmake``. Add the
+   unit-test presets and the root ``CMakeLists.txt`` branch.
 
    .. code-block:: bash
 

@@ -130,7 +130,8 @@ Files and Interfaces
     * - ``safety/safeLifecycle``
       - ``SafetyManager`` used by the safety supervisor
       - always
-    * - ``main/.../CanSystem.h/.cpp``, ``bspConfiguration/.../canConfiguration.h``
+    * - ``main/.../CanSystem.h/.cpp``, ``bspConfiguration/.../canConfiguration.h`` (if the
+        CAN driver needs one)
       - ``can::ICanSystem``, ``lifecycle::ILifecycleComponent``, ``systems::getCanSystem()``
         in ``main.cpp``
       - ``PLATFORM_SUPPORT_CAN``
