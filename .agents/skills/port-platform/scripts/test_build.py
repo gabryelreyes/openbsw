@@ -16,7 +16,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import check
-from build import DOCKER_PREFIX, build_commands, run_builds, runner_prefix
+from build import DOCKER_PREFIX, build_commands, run_builds, runner_prefix, toolchain_info
 from repo import Repo, find_root
 from steps import Context, Finding, Result
 
@@ -99,6 +99,31 @@ class TestRunner(QuietTestCase):
         self.assertEqual([f.result for f in findings], [Result.FAIL])
         self.assertIn("no cmake and no docker", findings[0].message)
         self.assertEqual(execute.calls, [])
+
+
+class TestToolchainInfo(unittest.TestCase):
+    def test_skips_container_start_messages(self):
+        def execute(command, **kwargs):
+            return SimpleNamespace(
+                returncode=0,
+                stdout=" Container dev-run-1 Creating \n Container dev-run-1 Created \n"
+                "arm-none-eabi-gcc (Arm GNU Toolchain 14.3.Rel1) 14.3.1 20250623\nCopyright\n",
+            )
+
+        self.assertEqual(
+            toolchain_info(R, execute=execute, which=only_docker),
+            "arm-none-eabi-gcc (Arm GNU Toolchain 14.3.Rel1) 14.3.1 20250623 "
+            "(development container)",
+        )
+
+    def test_no_compiler(self):
+        def execute(command, **kwargs):
+            return SimpleNamespace(returncode=127, stdout="not found\n")
+
+        self.assertEqual(
+            toolchain_info(R, execute=execute, which=everything_installed),
+            "arm-none-eabi-gcc not found (host)",
+        )
 
 
 class TestRunBuilds(QuietTestCase):

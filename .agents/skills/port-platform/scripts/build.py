@@ -113,7 +113,8 @@ def toolchain_info(repo: Repo, execute=subprocess.run, which=shutil.which) -> st
             done = _execute(execute, prefix, [compiler, "--version"], repo.root)
         except OSError:
             continue
-        lines = (done.stdout or "").strip().splitlines()
+        # docker compose writes its own progress lines before the output of the command
+        lines = [line.strip() for line in (done.stdout or "").splitlines() if "gcc" in line]
         if done.returncode == 0 and lines:
             return f"{lines[0]} ({where})"
     return f"arm-none-eabi-gcc not found ({where})"
