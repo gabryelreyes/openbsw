@@ -85,33 +85,61 @@ Every driver module has the same layout:
 Files and Interfaces
 --------------------
 
-.. csv-table::
-    :header: "Module", "Implements", "Needed"
-    :widths: 25, 55, 20
+.. list-table::
+    :header-rows: 1
+    :widths: 25 50 25
 
-    "``bspMcu``", "``reset/softwareSystemReset.h``, ``mcu/mcu.h``, startup code, vendor
-    register headers", "always"
-    "``bspClock``", "PLL and clock tree setup, called by the board", "always"
-    "``bspTimer``", "``bsp/timer/SystemTimer.h``: ``initSystemTimer()``,
-    ``getSystemTicks*()``, ``getSystemTime*()``, ``sysDelayUs()``, ``getFastTicks*()``",
-    "always"
-    "``bspInterruptsImpl``", "``interrupts/suspendResumeAllInterrupts.h`` (per RTOS),
-    ``interrupts/disableEnableAllInterrupts.h``", "always"
-    "``bspUart``", "``bsp/Uart.h``: ``bsp::Uart`` fulfilling ``bsp::UartConcept``", "always"
-    "``3rdparty/freertos_<core>``, ``threadx``", "RTOS port for the CPU core", "always"
-    "``etlImpl``", "ETL clocks and ``print`` output", "always"
-    "``unitTest``", "Host unit-test configuration", "always"
-    "``bspCan``, ``<x>CanTransceiver``", "``can::ICanTransceiver`` through
-    ``can::AbstractCANTransceiver``", "CAN"
-    "``lwipSysArch``, MAC driver", "lwIP ``sys_arch``, frames for ``IEthernetDriverSystem``",
-    "ETHERNET"
-    "``bspEepromDriver``", "``eeprom::IEepromDriver``", "STORAGE"
-    "``bspIo``, ``bspAdc``, PWM", "GPIO, ADC and PWM used by ``Output``, ``DigitalInput``,
-    ``AnalogInput``, ``OutputPwm``", "IO"
-    "``safety/safeBspMcuWatchdog``", "``watchdog/Watchdog.h``: ``bsp::Watchdog``", "WATCHDOG"
-    "``hardFaultHandler``", "Fault handler that dumps the core registers", "optional"
+    * - Module
+      - Implements
+      - Required
+    * - ``bspMcu``
+      - ``reset/softwareSystemReset.h``, ``mcu/mcu.h``, startup code, vendor register headers
+      - always
+    * - ``bspClock``
+      - PLL and clock tree setup, called by the board
+      - always
+    * - ``bspTimer``
+      - ``bsp/timer/SystemTimer.h``: ``initSystemTimer()``, ``getSystemTicks*()``,
+        ``getSystemTime*()``, ``sysDelayUs()``, ``getFastTicks*()``
+      - always
+    * - ``bspInterruptsImpl``
+      - ``interrupts/suspendResumeAllInterrupts.h`` (per RTOS),
+        ``interrupts/disableEnableAllInterrupts.h``
+      - always
+    * - ``bspUart``
+      - ``bsp/Uart.h``: ``bsp::Uart`` fulfilling ``bsp::UartConcept``
+      - always
+    * - ``3rdparty/freertos_<core>``, ``threadx``
+      - RTOS port for the CPU core
+      - always
+    * - ``etlImpl``
+      - ETL clocks and ``print`` output
+      - always
+    * - ``unitTest``
+      - Host unit-test configuration
+      - always
+    * - ``bspCan``, ``<x>CanTransceiver``
+      - ``can::ICanTransceiver`` through ``can::AbstractCANTransceiver``
+      - ``PLATFORM_SUPPORT_CAN``
+    * - ``lwipSysArch``, MAC driver
+      - lwIP ``sys_arch``, frames for ``IEthernetDriverSystem``
+      - ``PLATFORM_SUPPORT_ETHERNET``
+    * - ``bspEepromDriver``
+      - ``eeprom::IEepromDriver``
+      - ``PLATFORM_SUPPORT_STORAGE``
+    * - ``bspIo``, ``bspAdc``, PWM
+      - GPIO, ADC and PWM used by ``Output``, ``DigitalInput``,
+        ``AnalogInput``, ``OutputPwm``
+      - ``PLATFORM_SUPPORT_IO``
+    * - ``safety/safeBspMcuWatchdog``
+      - ``watchdog/Watchdog.h``: ``bsp::Watchdog``
+      - ``PLATFORM_SUPPORT_WATCHDOG``
+    * - ``hardFaultHandler``
+      - Fault handler that dumps the core registers
+      - optional
 
-``Needed`` names the ``PLATFORM_SUPPORT_*`` option of the board that requires the module.
+Optional modules are only required if the matching ``PLATFORM_SUPPORT_*`` option is ``ON``
+in the board's ``Options.cmake``.
 
 Build System Changes
 --------------------

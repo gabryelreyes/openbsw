@@ -126,36 +126,83 @@ Solid lines are needed by every port. Dashed lines are only needed if the matchi
 ``PLATFORM_SUPPORT_*`` feature is enabled.
 
 The following table shows which part of the Platforms layer implements each interface.
-``Gate`` is the ``PLATFORM_SUPPORT_<Gate>`` option in the board's ``Options.cmake``.
+Optional interfaces are only required if the matching ``PLATFORM_SUPPORT_*`` option is ``ON``
+in the board's ``Options.cmake``.
 
-.. csv-table::
-    :header: "Interface (BSW layer)", "MCU Port", "Board Port", "Gate"
-    :widths: 28, 27, 35, 10
+.. list-table::
+    :header-rows: 1
+    :widths: 25 25 30 20
 
-    "RTOS port", "FreeRTOS / ThreadX core port", "``FreeRtosPlatformConfig.h``, OS hooks", "always"
-    "``suspendResumeAllInterrupts.h``", "``bspInterruptsImpl``", "-", "always"
-    "``SystemTimer.h``", "``bspTimer``", "-", "always"
-    "``bsp/Uart.h``", "``bspUart``", "``UartConfig``", "always"
-    "``BspStubs.h`` (stdio)", "-", "``bspConfiguration/.../stdIo.cpp``", "always"
-    "``softwareSystemReset.h``", "``bspMcu``", "-", "always"
-    "Startup, vector table", "``bspMcu`` startup code", "linker script", "always"
-    "``etlImpl``", "``etlImpl``", "-", "always"
-    "Platform callouts", "-", "``main``, ``platformLifecycleAdd``, ``getStaticBsp``", "always"
-    "``can::ICanTransceiver``", "CAN driver and transceiver", "``CanSystem``,
-    ``canConfiguration.h``", "CAN"
-    "``IEthernetDriverSystem``", "MAC driver, ``lwipSysArch``", "PHY, ``ethConfig.h``",
-    "ETHERNET"
-    "``eeprom::IEepromDriver``", "``bspEepromDriver``", "``StaticBsp::getEepromDriver()``",
-    "STORAGE"
-    "``Output``, ``DigitalInput`` ...", "``bspIo``, ``bspAdc``, PWM", "IO tables", "IO"
-    "``bsp::Watchdog``", "``safeBspMcuWatchdog``", "timeout", "WATCHDOG"
-    "MPU, ROM check", "MPU driver", "memory regions in linker script", "MPU, ROM_CHECK"
+    * - Interface (BSW layer)
+      - MCU Port
+      - Board Port
+      - Required
+    * - RTOS port
+      - FreeRTOS / ThreadX core port
+      - ``FreeRtosPlatformConfig.h``, OS hooks
+      - always
+    * - ``suspendResumeAllInterrupts.h``
+      - ``bspInterruptsImpl``
+      - \-
+      - always
+    * - ``SystemTimer.h``
+      - ``bspTimer``
+      - \-
+      - always
+    * - ``bsp/Uart.h``
+      - ``bspUart``
+      - ``UartConfig``
+      - always
+    * - ``BspStubs.h`` (stdio)
+      - \-
+      - ``bspConfiguration/.../stdIo.cpp``
+      - always
+    * - ``softwareSystemReset.h``
+      - ``bspMcu``
+      - \-
+      - always
+    * - Startup, vector table
+      - ``bspMcu`` startup code
+      - linker script
+      - always
+    * - ``etlImpl``
+      - ``etlImpl``
+      - \-
+      - always
+    * - Platform callouts
+      - \-
+      - ``main``, ``platformLifecycleAdd``, ``getStaticBsp``
+      - always
+    * - ``can::ICanTransceiver``
+      - CAN driver and transceiver
+      - ``CanSystem``, ``canConfiguration.h``
+      - ``PLATFORM_SUPPORT_CAN``
+    * - ``IEthernetDriverSystem``
+      - MAC driver, ``lwipSysArch``
+      - PHY, ``ethConfig.h``
+      - ``PLATFORM_SUPPORT_ETHERNET``
+    * - ``eeprom::IEepromDriver``
+      - ``bspEepromDriver``
+      - ``StaticBsp::getEepromDriver()``
+      - ``PLATFORM_SUPPORT_STORAGE``
+    * - ``Output``, ``DigitalInput`` ...
+      - ``bspIo``, ``bspAdc``, PWM
+      - IO tables
+      - ``PLATFORM_SUPPORT_IO``
+    * - ``bsp::Watchdog``
+      - ``safeBspMcuWatchdog``
+      - timeout
+      - ``PLATFORM_SUPPORT_WATCHDOG``
+    * - MPU, ROM check
+      - MPU driver
+      - memory regions in linker script
+      - ``PLATFORM_SUPPORT_MPU``, ``PLATFORM_SUPPORT_ROM_CHECK``
 
-The options ``TRANSPORT``, ``UDS``, ``OBD_UDS_ADDRESSING``, ``PROGRAMMING_SESSION``,
-``UDS_DEMO_SERVICES`` and ``MIDDLEWARE`` need no platform code.
+Porting Steps
+-------------
 
-Steps
------
+To port a new platform, first create the file structure and the build system files. Then port
+the MCU and finally the specific board.
 
 .. uml::
     :scale: 100%
