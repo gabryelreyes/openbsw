@@ -147,7 +147,7 @@ in the board's ``Options.cmake``.
       - always
     * - ``SystemTimer.h``
       - ``bspTimer``
-      - \-
+      - \- (``s32k148evb``: ``bspConfiguration/.../SystemTimer.cpp``)
       - always
     * - ``bsp/Uart.h``
       - ``bspUart``
@@ -163,7 +163,7 @@ in the board's ``Options.cmake``.
       - always
     * - Startup, vector table
       - ``bspMcu`` startup code
-      - linker script
+      - linker script, early init hook (``s32k148evb``: also the startup code)
       - always
     * - ``etlImpl``
       - ``etlImpl``
@@ -171,11 +171,11 @@ in the board's ``Options.cmake``.
       - always
     * - Platform callouts
       - \-
-      - ``main``, ``platformLifecycleAdd``, ``getStaticBsp``
+      - ``main``, ``platformLifecycleAdd``, ``getStaticBsp``, ``setupApplicationsIsr``
       - always
     * - ``can::ICanTransceiver``
       - CAN driver and transceiver
-      - ``CanSystem``, ``canConfiguration.h``
+      - ``CanSystem``, ``getCanSystem``, ``canConfiguration.h``
       - ``PLATFORM_SUPPORT_CAN``
     * - ``IEthernetDriverSystem``
       - MAC driver, ``lwipSysArch``

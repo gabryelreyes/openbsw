@@ -22,6 +22,12 @@ family (see :ref:`porting_new_platform`). It contains no board specific values. 
 frequencies, memory layout and enabled features belong to the board
 (see :ref:`porting_new_board`). ``platforms/stm32`` is a compact template.
 
+Placeholders used on this page:
+
+- ``<mcu>``: folder name of the MCU port and value of ``OPENBSW_PLATFORM`` (``stm32``).
+- ``<chip>``: one chip of the family (``stm32g474re``).
+- ``<soc>``: Bazel SoC constraint, one per chip family (``stm32g4``, ``stm32f4``).
+
 File Tree
 ---------
 
@@ -43,12 +49,14 @@ File Tree
     │       │   ├── + bspInterruptsImpl/
     │       │   ├── + bspUart/
     │       │   ├── + bspCan/, + <x>CanTransceiver/        (optional)
-    │       │   ├── + bspIo/, + bspAdc/, + bspFtmPwm/       (optional)
-    │       │   └── + bspEepromDriver/                      (optional)
+    │       │   ├── + bspIo/, + bspAdc/, + <pwm driver>/    (optional)
+    │       │   ├── + bspEepromDriver/                      (optional)
+    │       │   └── + bspEthernet/                          (optional)
     │       ├── + 3rdparty/
     │       │   ├── + freertos_<core>/            FreeRTOS port, if not available yet
     │       │   └── + threadx/                    ThreadX port, if not available yet
     │       ├── + etlImpl/
+    │       ├── + lwipSysArch/                    (optional)
     │       ├── + hardFaultHandler/               (optional)
     │       ├── + safety/safeBspMcuWatchdog/      (optional)
     │       └── + unitTest/
@@ -60,11 +68,11 @@ File Tree
     ├── bazel/
     │   ├── platform/
     │   │   ├── constraints/soc/
-    │   │   │   └── ~ BUILD.bazel                 SoC constraint
-    │   │   └── ~ BUILD.bazel                     <mcu>_unit_test platform
+    │   │   │   └── ~ BUILD.bazel                 <soc> constraint
+    │   │   └── ~ BUILD.bazel                     <soc>_unit_test platform
     │   └── toolchain/arm_none_eabi/gcc/
     │       └── ~ arm_none_eabi_gcc_cc_toolchain_config.bzl   only for a new CPU core
-    ├── ~ .bazelrc                                build:<mcu>_unit_test
+    ├── ~ .bazelrc                                build:<soc>_unit_test
     └── doc/dev/
         ├── + modules/<mcu>.rst                   module documentation page
         └── ~ index.rst                           add the page to "Software Modules"
@@ -93,7 +101,8 @@ Files and Interfaces
       - Implements
       - Required
     * - ``bspMcu``
-      - ``reset/softwareSystemReset.h``, ``mcu/mcu.h``, startup code, vendor register headers
+      - ``reset/softwareSystemReset.h``, ``mcu/mcu.h``, vendor register headers, startup
+        code (vector table, call of the board's early init hook, ``main()``)
       - always
     * - ``bspClock``
       - PLL and clock tree setup, called by the board
@@ -188,11 +197,11 @@ Bazel
     ``alias`` with ``select()`` on ``//bazel/config/rtos`` for RTOS specific headers. Chip
     variants are selected through label flags (for example ``bsp_mcu_chip_headers_impl``)."
     "``bazel/platform/constraints/soc/BUILD.bazel``", "Add ``constraint_value(name =
-    ""<mcu>"")`` and ``config_setting(name = ""is_<mcu>"")``."
-    "``bazel/platform/BUILD.bazel``", "Add platform ``<mcu>_unit_test`` with
-    ``constraint_values = [soc:<mcu>]`` and ``parents = ["":posix_unit_test""]``. The firmware
+    ""<soc>"")`` and ``config_setting(name = ""is_<soc>"")`` per chip family."
+    "``bazel/platform/BUILD.bazel``", "Add platform ``<soc>_unit_test`` with
+    ``constraint_values = [soc:<soc>]`` and ``parents = ["":posix_unit_test""]``. The firmware
     platform is added per board (see :ref:`porting_new_board`)."
-    "``.bazelrc``", "Add ``build:<mcu>_unit_test --platforms=//bazel/platform:<mcu>_unit_test``."
+    "``.bazelrc``", "Add ``build:<soc>_unit_test --platforms=//bazel/platform:<soc>_unit_test``."
     "``bazel/toolchain/arm_none_eabi/gcc/...config.bzl``", "Only for a new CPU core, same
     reason as for CMake."
 
@@ -222,9 +231,10 @@ CI Changes
     ``include`` entry per preset with ``platform: linux`` and the config. Add ``exclude``
     entries for compiler or C++ standard combinations that do not build yet."
     "``.github/workflows/bazel.yml``", "Add a step running
-    ``bazel test --config=<mcu>_unit_test //...`` in the development container."
-    "``.github/workflows/clang-tidy.yml``", "Optional. Add ``tests-<mcu>-release`` and the
-    platform to the matrix."
+    ``bazel test --config=<soc>_unit_test //...`` in the development container."
+    "``.github/workflows/clang-tidy.yml``", "Optional. Add ``tests-<mcu>-release`` to
+    ``matrix.preset`` and ``<mcu>`` to ``matrix.platform``. Add ``exclude`` entries for the
+    combinations with the other platforms."
     "``docker/development/Dockerfile``", "Only if the MCU needs a compiler other than the
     installed ``arm-none-eabi`` gcc and clang."
 
@@ -246,7 +256,12 @@ with a green local build and unit-test run.
        cmake --build --preset tests-<mcu>-debug
 
 #. **CI.** Add the presets to ``.ci/build.py`` and ``build.yml``. Add the SoC constraint, the
-   ``<mcu>_unit_test`` platform and the ``bazel.yml`` step.
+   ``<soc>_unit_test`` platform and the ``bazel.yml`` step.
+
+   .. code-block:: bash
+
+       bazel test --config=<soc>_unit_test //...
+
 #. **Vendor code and toolchain.** Add the register headers and startup code to ``bspMcu``.
    Adapt the toolchain flags if the CPU core is new.
 #. **Mandatory drivers.** Add ``bspTimer``, ``bspInterruptsImpl``, ``bspUart``, ``bspClock``,

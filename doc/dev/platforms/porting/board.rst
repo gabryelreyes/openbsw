@@ -25,6 +25,9 @@ transceivers and the enabled features. Use ``nucleo_g474re`` as a minimal templa
 
 **Prerequisite:** the MCU port exists and its unit-test preset builds.
 
+``<board>`` is the board folder name (``nucleo_g474re``). ``<soc>`` is the Bazel SoC
+constraint of the MCU port (``stm32g4``).
+
 File Tree
 ---------
 
@@ -41,13 +44,14 @@ File Tree
     │       │   ├── + CMakeLists.txt, BUILD.bazel
     │       │   ├── + include/lifecycle/StaticBsp.h
     │       │   ├── + include/systems/*System.h
-    │       │   ├── + src/main.cpp                platform callouts
+    │       │   ├── + src/main.cpp                platform callouts, early init hook
     │       │   ├── + src/lifecycle/StaticBsp.cpp
     │       │   ├── + src/systems/*System.cpp     BspSystem, CanSystem, ...
     │       │   ├── + src/os/isr/isr_*.cpp        interrupt handlers
     │       │   ├── + src/osHooks/freertos/osHooks.cpp
     │       │   ├── + src/osHooks/threadx/osHooks.cpp
     │       │   ├── + src/bsp/threadx/tx_*.c/.S   ThreadX low level init
+    │       │   ├── + src/bsp/startUp.S           only if not part of the MCU port
     │       │   └── + linkerscript/application.ld
     │       ├── + bspConfiguration/
     │       │   ├── + CMakeLists.txt, BUILD.bazel
@@ -69,8 +73,8 @@ File Tree
     ├── ~ CMakeLists.txt                          only for Ethernet: OPENBSW_PLATFORM_DIR
     ├── ~ CMakePresets.json                       <board>-freertos / -threadx
     ├── bazel/platform/
-    │   └── ~ BUILD.bazel                         <board> platform
-    ├── ~ .bazelrc                                build:<board>
+    │   └── ~ BUILD.bazel                         firmware platform
+    ├── ~ .bazelrc                                build:<soc>
     └── doc/dev/
         ├── + platforms/<board>/index.rst         board documentation page
         └── ~ index.rst                           add the page to "Platforms"
@@ -89,14 +93,16 @@ Files and Interfaces
       - Required
     * - ``main/src/main.cpp``
       - ``main()``, ``platform::platformLifecycleAdd()``, ``platform::getStaticBsp()``,
-        ``setupApplicationsIsr()``, optional ``boardInit()``
+        ``setupApplicationsIsr()`` (called by the RTOS port), early init hook called by the
+        startup code (``SystemInit()`` on ``stm32``, ``boardInit()`` on ``s32k1xx``)
       - always
     * - ``main/.../StaticBsp.h/.cpp``
-      - Owns and initializes the MCU drivers, ``getEepromDriver()``
+      - Owns and initializes the MCU drivers. ``getEepromDriver()`` only for
+        ``PLATFORM_SUPPORT_STORAGE``
       - always
     * - ``main/.../BspSystem.h/.cpp``
       - ``lifecycle::ILifecycleComponent`` running the cyclic driver tasks
-      - always
+      - only if a driver needs a cyclic task
     * - ``main/src/os/isr/isr_*.cpp``
       - Interrupt handlers that forward to the drivers
       - always
@@ -119,7 +125,8 @@ Files and Interfaces
       - ``SafetyManager`` used by the safety supervisor
       - always
     * - ``main/.../CanSystem.h/.cpp``, ``bspConfiguration/.../canConfiguration.h``
-      - ``systems::ICanSystem``, ``lifecycle::ILifecycleComponent``
+      - ``can::ICanSystem``, ``lifecycle::ILifecycleComponent``, ``systems::getCanSystem()``
+        in ``main.cpp``
       - ``PLATFORM_SUPPORT_CAN``
     * - ``main/.../<Board>EthernetSystem``, ``ethConfiguration``
       - ``ethernet::IEthernetDriverSystem``, ``ethConfig.h``
@@ -157,9 +164,9 @@ Startup Sequence
     participant "LifecycleManager" as LM
     participant "RTOS" as OS
 
-    SU -> M : boardInit() (optional)
-    note right: clocks, watchdog off,\nno C++ globals yet
-    SU -> SU : init .data / .bss, constructors
+    SU -> M : SystemInit() / boardInit()
+    note right: clocks, watchdog off,\nno C++ constructors yet
+    SU -> SU : constructors
     SU -> M : main()
     M -> SB : init()
     M -> APP : app_main()
@@ -201,7 +208,8 @@ CMake
       - Add ``<board>-freertos`` and ``<board>-threadx``: ``BUILD_EXECUTABLE=referenceApp``,
         ``BUILD_TARGET_PLATFORM=<BOARD>``, ``BUILD_TARGET_RTOS``, the chip variable,
         ``toolchainFile`` and ``binaryDir=build/<preset>``. Add matching ``buildPresets``.
-        ``BUILD_TARGET_PLATFORM`` in lower case must match the board folder name.
+        ``BUILD_TARGET_PLATFORM`` in lower case must match the board folder name. The preset
+        name is free (``nucleo-g474re-freertos``, ``s32k148-freertos``).
     * - ``CMakeLists.txt`` (root)
       - Only for ``PLATFORM_SUPPORT_ETHERNET``. Map ``BUILD_TARGET_PLATFORM`` to
         ``OPENBSW_PLATFORM_DIR=platforms/<mcu>``, which provides ``lwipSysArch``.
@@ -219,12 +227,14 @@ Bazel
       - One target per board module, for example ``freertos_os_hooks`` in ``main`` and
         ``freertos_core_configuration``.
     * - ``bazel/platform/BUILD.bazel``
-      - Add ``platform(name = "<board>")`` with the SoC constraint of the MCU and the
+      - Add the firmware ``platform``. Existing ones are named after the SoC
+        (``stm32g4``, ``s32k148``). Set the ``<soc>`` constraint of the MCU and the
         ``flags``: the ``//bazel/config/features`` values matching ``Options.cmake``, the RTOS,
         and the label flags pointing to the MCU drivers, the RTOS port and the board
-        modules. Copy the platform of a board with the same MCU.
+        modules. Copy the platform of a board with the same MCU. Optional: a ``<soc>_threadx``
+        variant with ``parents`` that only overrides the RTOS flags.
     * - ``.bazelrc``
-      - Add ``build:<board> --platforms=//bazel/platform:<board>``.
+      - Add ``build:<soc> --platforms=//bazel/platform:<soc>``.
 
 CI Changes
 ----------
@@ -253,7 +263,7 @@ CI Changes
         ``platform: arm`` and ``config: RelWithDebInfo``. The ELF artifact upload runs
         automatically for ``arm`` presets.
     * - ``.github/workflows/bazel.yml``
-      - Add a step running ``bazel build --config=<board> //...``.
+      - Add a step running ``bazel build --config=<soc> //...``.
     * - ``.ci/<board>_pytest.py``
       - Optional. Hardware-in-the-loop tests like ``s32k148_pytest.py``. Needs a self-hosted
         runner with the board attached.
