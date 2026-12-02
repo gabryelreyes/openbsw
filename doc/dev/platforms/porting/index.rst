@@ -17,79 +17,145 @@ Porting to a New Platform
 Overview
 --------
 
-The generic stack in ``libs/bsw`` and the generic part of the ``referenceApp`` do not access
-hardware directly. They call a small set of functions and interfaces that the platform provides.
-A port is split into two parts:
+OpenBSW is structured in three layers. Porting means providing a new **Platforms (BSP)**
+layer. The Application and BSW layers stay unchanged.
 
-- **MCU port** in ``platforms/<mcu>``: drivers, RTOS port, ETL implementation, vendor headers
-  and the toolchain settings of the chip family. Every board with this MCU reuses it.
-  See :ref:`porting_new_mcu`.
-- **Board port** in ``executables/referenceApp/platforms/<board>``: ``main``, linker script,
-  lifecycle systems, pin and peripheral configuration and the feature selection in
-  ``Options.cmake``. It requires an MCU port. See :ref:`porting_new_board`.
+.. image:: ../../images/stackStructure.drawio.png
+    :scale: 100%
+    :align: center
+
+The Platforms layer is split into two parts with their own folders:
 
 .. uml::
     :scale: 100%
 
     skinparam shadowing false
     skinparam packageStyle rectangle
+    skinparam defaultTextAlignment center
 
-    package "libs (generic)" #BBDEFB {
-      [libs/bsw\ninterfaces + stack] as BSW
-      [libs/bsp\ngeneric drivers] as LBSP
-      [referenceApp/application] as APP
-    }
-    package "platforms/<mcu>  (MCU port)" #C8E6C9 {
-      [bsp/* drivers] as DRV
-      [3rdparty RTOS port] as RTOS
-      [etlImpl, hardFaultHandler] as ETL
-      [unitTest config] as UT
-    }
-    package "referenceApp/platforms/<board>  (board port)" #FFE0B2 {
-      [main, StaticBsp, systems] as MAIN
-      [bspConfiguration] as CFG
-      [RTOS core configuration] as OSCFG
-      [Options.cmake] as OPT
+    rectangle APP #BBDEFB [
+    **Application Layer**
+    executables/referenceApp/application, configuration, ...
+    ]
+    rectangle BSW #BBDEFB [
+    **BSW Layer**
+    libs/bsw, libs/bsp, libs/safety, libs/3rdparty
+    ]
+    package "**Platforms (BSP Layer)**" as PL {
+      rectangle BRD #FFE0B2 [
+      **Board port**
+      executables/referenceApp/platforms/<board>
+      ----
+      main, StaticBsp, systems, linker script,
+      pin and peripheral configuration, Options.cmake
+      ]
+      rectangle MCU #C8E6C9 [
+      **MCU port**
+      platforms/<mcu>
+      ----
+      drivers, RTOS port, startup,
+      vendor headers, etlImpl
+      ]
     }
 
-    DRV ..|> BSW : implements
-    DRV ..|> LBSP : implements
-    MAIN --> DRV : instantiates
-    CFG --> DRV : configures
-    OSCFG --> RTOS : configures
-    APP --> MAIN : platform callouts
-    OPT ..> DRV : selects OPENBSW_PLATFORM
+    APP -down-> BSW
+    BSW -down-> PL
+    BRD -right-> MCU : uses
 
-Which Interface Belongs Where
------------------------------
+- **MCU port**: implements the BSW interfaces for one chip family. Every board with this MCU
+  reuses it. See :ref:`porting_new_mcu`.
+- **Board port**: instantiates and configures the MCU drivers for one board and selects the
+  features. It requires an MCU port. See :ref:`porting_new_board`.
+
+BSW Layer Interfaces
+--------------------
+
+The BSW layer defines the interfaces that the Platforms layer implements. The diagram shows
+which BSW modules use which interface.
+
+.. uml::
+    :scale: 100%
+
+    skinparam shadowing false
+    skinparam packageStyle rectangle
+    skinparam interface {
+      BackgroundColor #FFFFFF
+    }
+
+    package "BSW Layer" #BBDEFB {
+      [async\n(asyncFreeRtos, asyncThreadX)] as ASYNC
+      [timer, time] as TIMER
+      [util / logger / console] as UTIL
+      [bspCharInputOutput] as CIO
+      [cpp2can, docan] as CAN
+      [cpp2ethernet, lwipSocket, doip] as ETH
+      [storage] as STO
+      [bspInputManager, bspOutputManager,\nbspOutputPwm] as IO
+      [safety] as SAF
+      [etl] as ETL
+    }
+
+    package "Platforms Layer" {
+      () "RTOS port" as I_OS
+      () "interrupts/\nsuspendResumeAllInterrupts.h" as I_IRQ
+      () "bsp/timer/SystemTimer.h" as I_TIME
+      () "util/stream/BspStubs.h" as I_STD
+      () "bsp/Uart.h" as I_UART
+      () "can::ICanTransceiver" as I_CAN
+      () "IEthernetDriverSystem,\nlwIP sys_arch" as I_ETH
+      () "eeprom::IEepromDriver" as I_EEP
+      () "Output, DigitalInput,\nAnalogInput, OutputPwm" as I_IO
+      () "bsp::Watchdog" as I_WDG
+      () "etlImpl" as I_ETL
+    }
+
+    ASYNC --> I_OS
+    ASYNC --> I_IRQ
+    TIMER --> I_TIME
+    CAN --> I_TIME
+    UTIL --> I_STD
+    CIO --> I_UART
+    CAN ..> I_CAN
+    ETH ..> I_ETH
+    STO ..> I_EEP
+    IO ..> I_IO
+    SAF ..> I_WDG
+    ETL --> I_ETL
+
+Solid lines are needed by every port. Dashed lines are only needed if the matching
+``PLATFORM_SUPPORT_*`` feature is enabled.
+
+The following table shows which part of the Platforms layer implements each interface.
+``Gate`` is the ``PLATFORM_SUPPORT_<Gate>`` option in the board's ``Options.cmake``.
 
 .. csv-table::
-    :header: "Interface", "MCU Port", "Board Port", "Gate"
-    :widths: 25, 30, 35, 10
+    :header: "Interface (BSW layer)", "MCU Port", "Board Port", "Gate"
+    :widths: 28, 27, 35, 10
 
-    "Startup, vector table", "chip startup code", "linker script, optional ``boardInit()``", "always"
-    "Clock", "``bspClock`` driver", "clock tree values", "always"
-    "``SystemTimer.h``", "timer driver", "-", "always"
-    "Interrupt lock", "``bspInterruptsImpl``", "-", "always"
-    "``bsp::Uart``, stdio", "UART driver", "``UartConfig``, pins", "always"
-    "``softwareSystemReset()``", "``bspMcu``", "-", "always"
     "RTOS port", "FreeRTOS / ThreadX core port", "``FreeRtosPlatformConfig.h``, OS hooks", "always"
-    "ETL", "``etlImpl``", "``etl_profile``", "always"
+    "``suspendResumeAllInterrupts.h``", "``bspInterruptsImpl``", "-", "always"
+    "``SystemTimer.h``", "``bspTimer``", "-", "always"
+    "``bsp/Uart.h``", "``bspUart``", "``UartConfig``", "always"
+    "``BspStubs.h`` (stdio)", "-", "``bspConfiguration/.../stdIo.cpp``", "always"
+    "``softwareSystemReset.h``", "``bspMcu``", "-", "always"
+    "Startup, vector table", "``bspMcu`` startup code", "linker script", "always"
+    "``etlImpl``", "``etlImpl``", "-", "always"
     "Platform callouts", "-", "``main``, ``platformLifecycleAdd``, ``getStaticBsp``", "always"
-    "``ICanTransceiver``", "CAN controller driver", "``CanSystem``, ``canConfiguration.h``", "CAN"
-    "``IEthernetDriverSystem``", "MAC driver, ``lwipSysArch``", "PHY, ``ethConfig.h``", "ETHERNET"
-    "``IEepromDriver``", "flash / EEPROM driver", "``StaticBsp::getEepromDriver()``", "STORAGE"
-    "``Output``, ``DigitalInput`` ...", "GPIO, ADC, PWM drivers", "IO tables", "IO"
+    "``can::ICanTransceiver``", "CAN driver and transceiver", "``CanSystem``,
+    ``canConfiguration.h``", "CAN"
+    "``IEthernetDriverSystem``", "MAC driver, ``lwipSysArch``", "PHY, ``ethConfig.h``",
+    "ETHERNET"
+    "``eeprom::IEepromDriver``", "``bspEepromDriver``", "``StaticBsp::getEepromDriver()``",
+    "STORAGE"
+    "``Output``, ``DigitalInput`` ...", "``bspIo``, ``bspAdc``, PWM", "IO tables", "IO"
     "``bsp::Watchdog``", "``safeBspMcuWatchdog``", "timeout", "WATCHDOG"
     "MPU, ROM check", "MPU driver", "memory regions in linker script", "MPU, ROM_CHECK"
 
-``Gate`` is the ``PLATFORM_SUPPORT_<Gate>`` option in ``Options.cmake``. Every option set to
-``ON`` becomes a preprocessor define of the same name. The options ``TRANSPORT``, ``UDS``,
-``OBD_UDS_ADDRESSING``, ``PROGRAMMING_SESSION``, ``UDS_DEMO_SERVICES`` and ``MIDDLEWARE`` need no
-platform code.
+The options ``TRANSPORT``, ``UDS``, ``OBD_UDS_ADDRESSING``, ``PROGRAMMING_SESSION``,
+``UDS_DEMO_SERVICES`` and ``MIDDLEWARE`` need no platform code.
 
-Recommended Order
------------------
+Steps
+-----
 
 .. uml::
     :scale: 100%
@@ -98,9 +164,8 @@ Recommended Order
     |MCU port|
     start
     :Build system skeleton
-    (preset, platforms/<mcu>, toolchain);
-    :Unit-test preset + CI job
-    (host build of drivers with mocks);
+    (CMake, Bazel, presets);
+    :Unit-test preset + CI job;
     :Mandatory drivers
     (timer, interrupts, UART, reset, RTOS port);
     |Board port|
@@ -117,8 +182,8 @@ Recommended Order
     repeat while (more features?)
     stop
 
-The MCU port can only be tested on host with mocks. The first board is therefore developed
-together with the MCU port. Further boards with the same MCU only need a board port.
+The first board is developed together with its MCU port. Further boards with the same MCU
+only need a board port.
 
 .. toctree::
     :maxdepth: 1

@@ -198,11 +198,25 @@ CI and Test Setup
     "``doc/dev/platforms/<board>/index.rst``", "New page with features, pinout and build
     instructions. Add it to the ``Platforms`` toctree in ``doc/dev/index.rst``."
 
-Build System First or Files First
----------------------------------
+Steps
+-----
 
-For a board the same reasoning as for an MCU applies, see :ref:`porting_new_mcu`.
-**Recommendation: build system first.** Copy the board folder of the closest board with the
-same MCU, rename it, add the preset and get it to link with all optional features ``OFF``.
-Then adapt clock, linker script and UART until the console prints. Enable one
-``PLATFORM_SUPPORT_*`` option at a time and add its CI coverage in the same change.
+Always set up the build system first, then adapt the files one at a time.
+
+#. **Skeleton.** Copy the board folder of the closest board with the same MCU and rename it.
+   Set all optional ``PLATFORM_SUPPORT_*`` options to ``OFF`` in ``Options.cmake``.
+#. **Presets.** Add ``<board>-freertos`` and ``<board>-threadx`` to ``CMakePresets.json``,
+   including ``buildPresets``. Build until it links.
+
+   .. code-block:: bash
+
+       cmake --preset <board>-freertos
+       cmake --build --preset <board>-freertos
+
+#. **CI.** Add the presets to ``.ci/build.py`` and ``build.yml``. Add the Bazel platform,
+   the ``.bazelrc`` config and the ``bazel.yml`` step.
+#. **Bring-up.** Adapt the clock values, linker script, ``UartConfig`` and ``main.cpp`` until
+   the console prints on the terminal UART.
+#. **Features.** Enable one ``PLATFORM_SUPPORT_*`` option at a time. Add the matching system
+   (for example ``CanSystem``) and configuration, and update the Bazel platform flags.
+#. **Documentation.** Add ``doc/dev/platforms/<board>/index.rst``.

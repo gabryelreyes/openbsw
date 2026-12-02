@@ -17,207 +17,213 @@ Porting a New MCU
 Overview
 --------
 
-An MCU port lives in ``platforms/<mcu>`` and implements the hardware interfaces of
-``libs/bsw/bsp`` and ``libs/bsp`` for one chip family. It contains no board specific values.
-Pins, clock frequencies, memory layout and enabled features belong to the board
-(see :ref:`porting_new_board`). Use ``platforms/stm32`` or ``platforms/s32k1xx`` as template.
+An MCU port lives in ``platforms/<mcu>`` and implements the BSW layer interfaces for one chip
+family (see :ref:`porting_new_platform`). It contains no board specific values. Pins, clock
+frequencies, memory layout and enabled features belong to the board
+(see :ref:`porting_new_board`). ``platforms/stm32`` is a compact template.
 
-Files
------
+File Tree
+---------
 
-.. uml::
-    :scale: 100%
+``+`` marks a new file or folder, ``~`` an existing file to change.
 
-    skinparam shadowing false
-    skinparam packageStyle folder
+.. code-block:: text
 
-    package "platforms/<mcu>" {
-      file "CMakeLists.txt" as CM
-      package "cmake" {
-        file "<chip>.cmake" as CHIP
-      }
-      package "bsp" {
-        file "bspMcu\nregisters, startup, reset" as MCUF
-        file "bspClock" as CLK
-        file "bspTimer" as TMR
-        file "bspInterruptsImpl" as IRQ
-        file "bspUart" as UART
-        file "bspCan / <x>Transceiver" as CANF
-        file "bspIo, bspAdc, bspPwm" as IOF
-        file "bspEepromDriver" as EEP
-      }
-      package "3rdparty" {
-        file "vendor headers" as VEND
-        file "freertos_<core> / threadx port" as RT
-      }
-      file "etlImpl" as ETLF
-      file "hardFaultHandler" as HF
-      file "safety/safeBspMcuWatchdog" as WDGF
-      file "unitTest\n(mock config for host build)" as UTF
-    }
+    openbsw/
+    ├── platforms/
+    │   └── + <mcu>/
+    │       ├── + CMakeLists.txt                  CMake entry of the MCU port
+    │       ├── + cmake/
+    │       │   └── + <chip>.cmake                chip family, defines, startup file
+    │       ├── + bsp/
+    │       │   ├── + CMakeLists.txt              driver list, unit-test subset
+    │       │   ├── + bspMcu/                     registers, startup, reset
+    │       │   ├── + bspClock/
+    │       │   ├── + bspTimer/
+    │       │   ├── + bspInterruptsImpl/
+    │       │   ├── + bspUart/
+    │       │   ├── + bspCan/, + <x>CanTransceiver/        (optional)
+    │       │   ├── + bspIo/, + bspAdc/, + bspFtmPwm/       (optional)
+    │       │   └── + bspEepromDriver/                      (optional)
+    │       ├── + 3rdparty/
+    │       │   ├── + freertos_<core>/            FreeRTOS port, if not available yet
+    │       │   └── + threadx/                    ThreadX port, if not available yet
+    │       ├── + etlImpl/
+    │       ├── + hardFaultHandler/               (optional)
+    │       ├── + safety/safeBspMcuWatchdog/      (optional)
+    │       └── + unitTest/
+    │           └── + CMakeLists.txt              config for the host unit-test build
+    ├── ~ CMakeLists.txt                          unit-test branch for <mcu>
+    ├── ~ CMakePresets.json                       tests-<mcu>-debug / -release
+    ├── cmake/toolchains/
+    │   └── ~ ArmNoneEabi-common.cmake            only for a new CPU core
+    ├── bazel/
+    │   ├── platform/
+    │   │   ├── constraints/soc/
+    │   │   │   └── ~ BUILD.bazel                 SoC constraint
+    │   │   └── ~ BUILD.bazel                     <mcu>_unit_test platform
+    │   └── toolchain/arm_none_eabi/gcc/
+    │       └── ~ arm_none_eabi_gcc_cc_toolchain_config.bzl   only for a new CPU core
+    ├── ~ .bazelrc                                build:<mcu>_unit_test
+    └── doc/dev/
+        ├── + modules/<mcu>.rst                   module documentation page
+        └── ~ index.rst                           add the page to "Software Modules"
 
-Interfaces to Implement
------------------------
+Every driver module has the same layout:
 
-.. uml::
-    :scale: 100%
+.. code-block:: text
 
-    skinparam shadowing false
-    hide empty members
-    skinparam class {
-      BackgroundColor<<libs>> #BBDEFB
-      BackgroundColor<<mcu>> #C8E6C9
-      BackgroundColor<<optional>> #FFE0B2
-    }
+    bsp<Driver>/
+    ├── CMakeLists.txt
+    ├── BUILD.bazel
+    ├── module.spec
+    ├── doc/index.rst
+    ├── include/...
+    ├── src/...
+    └── test/          (optional, host unit tests with mocks)
 
-    package "libs (generic)" {
-      class "SystemTimer.h" as ST <<libs>> {
-        initSystemTimer()
-        getSystemTicks()
-        getSystemTimeUs32Bit()
-        sysDelayUs()
-      }
-      class "suspendResumeAllInterrupts.h" as SR <<libs>> {
-        getMachineStateRegisterValueAndSuspendAllInterrupts()
-        resumeAllInterrupts()
-      }
-      class "UartConcept" as UC <<libs>> {
-        write(span) : size_t
-        read(span) : size_t
-      }
-      abstract class "can::AbstractCANTransceiver" as ACT <<libs>>
-      interface "can::ICanTransceiver" as ICT <<libs>>
-      interface "eeprom::IEepromDriver" as IEEP <<libs>>
-      class "bsp::Watchdog" as WDG <<libs>>
-      class "softwareSystemReset.h" as RST <<libs>>
-    }
+Files and Interfaces
+--------------------
 
-    package "platforms/<mcu>" {
-      class "systemTimer.cpp" as MST <<mcu>>
-      class "bspInterruptsImpl" as MSR <<mcu>>
-      class "bsp::Uart" as MU <<mcu>>
-      class "bspMcu" as MRST <<mcu>>
-      class "<Mcu>CanTransceiver" as MCT <<optional>>
-      class "EepromDriver" as MEEP <<optional>>
-      class "Watchdog.cpp" as MWDG <<optional>>
-    }
+.. csv-table::
+    :header: "Module", "Implements", "Needed"
+    :widths: 25, 55, 20
 
-    ICT <|.. ACT
-    ACT <|-- MCT
-    IEEP <|.. MEEP
-    ST <|.. MST
-    SR <|.. MSR
-    UC <|.. MU
-    RST <|.. MRST
-    WDG <|.. MWDG
+    "``bspMcu``", "``reset/softwareSystemReset.h``, ``mcu/mcu.h``, startup code, vendor
+    register headers", "always"
+    "``bspClock``", "PLL and clock tree setup, called by the board", "always"
+    "``bspTimer``", "``bsp/timer/SystemTimer.h``: ``initSystemTimer()``,
+    ``getSystemTicks*()``, ``getSystemTime*()``, ``sysDelayUs()``, ``getFastTicks*()``",
+    "always"
+    "``bspInterruptsImpl``", "``interrupts/suspendResumeAllInterrupts.h`` (per RTOS),
+    ``interrupts/disableEnableAllInterrupts.h``", "always"
+    "``bspUart``", "``bsp/Uart.h``: ``bsp::Uart`` fulfilling ``bsp::UartConcept``", "always"
+    "``3rdparty/freertos_<core>``, ``threadx``", "RTOS port for the CPU core", "always"
+    "``etlImpl``", "ETL clocks and ``print`` output", "always"
+    "``unitTest``", "Host unit-test configuration", "always"
+    "``bspCan``, ``<x>CanTransceiver``", "``can::ICanTransceiver`` through
+    ``can::AbstractCANTransceiver``", "CAN"
+    "``lwipSysArch``, MAC driver", "lwIP ``sys_arch``, frames for ``IEthernetDriverSystem``",
+    "ETHERNET"
+    "``bspEepromDriver``", "``eeprom::IEepromDriver``", "STORAGE"
+    "``bspIo``, ``bspAdc``, PWM", "GPIO, ADC and PWM used by ``Output``, ``DigitalInput``,
+    ``AnalogInput``, ``OutputPwm``", "IO"
+    "``safety/safeBspMcuWatchdog``", "``watchdog/Watchdog.h``: ``bsp::Watchdog``", "WATCHDOG"
+    "``hardFaultHandler``", "Fault handler that dumps the core registers", "optional"
 
-Green modules are needed by every board. Orange modules are only linked if a board enables
-the matching ``PLATFORM_SUPPORT_*`` option.
+``Needed`` names the ``PLATFORM_SUPPORT_*`` option of the board that requires the module.
 
 Build System Changes
 --------------------
 
-.. uml::
-    :scale: 100%
-
-    skinparam shadowing false
-    skinparam packageStyle rectangle
-
-    file "CMakePresets.json\ntests-<mcu>-debug/release\nOPENBSW_PLATFORM=<mcu>" as P #FFE0B2
-    file "CMakeLists.txt (root)" as R #FFE0B2
-    file "platforms/CMakeLists.txt\nadd_subdirectory(OPENBSW_PLATFORM)" as PL
-    file "platforms/<mcu>/CMakeLists.txt" as M #C8E6C9
-    file "platforms/<mcu>/cmake/<chip>.cmake" as C #C8E6C9
-    file "cmake/toolchains/ArmNoneEabi-common.cmake\n-mcpu, -mfpu, -mfloat-abi" as T #FFE0B2
-
-    P --> R
-    R --> PL
-    PL --> M
-    M --> C
-    P ..> T : board presets only
+CMake
++++++
 
 .. csv-table::
     :header: "File", "Change"
-    :widths: 35, 65
+    :widths: 32, 68
 
-    "``platforms/<mcu>/CMakeLists.txt``", "New. Includes ``cmake/<chip>.cmake`` and adds the RTOS
-    port, ``bsp``, ``etlImpl``, ``safety`` and ``hardFaultHandler``. For
-    ``BUILD_EXECUTABLE=unitTest`` it only adds the testable drivers."
-    "Root ``CMakeLists.txt``", "Add an ``elseif (OPENBSW_PLATFORM STREQUAL ""<mcu>"")`` branch to
-    the unit-test section with ``platforms/<mcu>/unitTest`` and each driver ``test`` folder."
-    "``CMakePresets.json``", "Add ``tests-<mcu>-debug`` and ``tests-<mcu>-release``
-    with ``BUILD_EXECUTABLE=unitTest`` and ``OPENBSW_PLATFORM=<mcu>``."
-    "``cmake/toolchains/ArmNoneEabi-common.cmake``", "Only for a new CPU core. The flags are
-    fixed to ``-mcpu=cortex-m4 -mfpu=fpv4-sp-d16``. A different core needs these flags to be
-    selectable, for example from ``<chip>.cmake``. A non-Arm core needs a new toolchain file."
-    "``bazel/platform/constraints/soc``", "Add ``constraint_value(<mcu>)`` and
-    ``config_setting(is_<mcu>)``."
-    "``bazel/platform/BUILD.bazel``", "Add a ``<mcu>_unit_test`` platform with
-    ``parents = [:posix_unit_test]``."
-    "``platforms/<mcu>/**/BUILD.bazel``", "One target per module, restricted with
-    ``target_compatible_with`` to the new SoC constraint."
-    "``.bazelrc``", "Add ``build:<mcu>_unit_test --platforms=...``."
-    "``bazel/toolchain/arm_none_eabi``", "Only for a new CPU core, same reason as CMake."
+    "``platforms/<mcu>/CMakeLists.txt``", "If ``BUILD_EXECUTABLE`` is ``unitTest``, add only
+    ``bsp`` (testable drivers). Otherwise include ``cmake/<chip>.cmake`` selected by a chip
+    variable, add the RTOS port matching ``BUILD_TARGET_RTOS``, ``bsp``, ``etlImpl``,
+    ``safety`` and ``hardFaultHandler``. Reached through ``platforms/CMakeLists.txt``, which
+    adds ``platforms/${OPENBSW_PLATFORM}``."
+    "``platforms/<mcu>/cmake/<chip>.cmake``", "Set chip family variables, device define,
+    startup file and peripheral variants (for example ``CAN_TYPE``). Fail with
+    ``FATAL_ERROR`` for an unknown chip."
+    "``platforms/<mcu>/bsp/CMakeLists.txt``", "Add every driver. For unit tests add only
+    drivers that build on host. Optionally provide an aggregate ``INTERFACE`` library
+    (``socBsp``) for the board."
+    "``platforms/<mcu>/unitTest/CMakeLists.txt``", "MCU specific configuration modules for
+    the host unit-test build."
+    "``CMakeLists.txt`` (root)", "In the ``BUILD_EXECUTABLE STREQUAL ""unitTest""`` section,
+    add ``elseif (OPENBSW_PLATFORM STREQUAL ""<mcu>"")`` with
+    ``add_subdirectory(platforms/<mcu>/unitTest EXCLUDE_FROM_ALL)`` and one
+    ``add_subdirectory`` per driver ``test`` folder."
+    "``CMakePresets.json``", "Add ``tests-<mcu>-debug`` and ``tests-<mcu>-release``: inherit
+    ``_config-base``, ``BUILD_EXECUTABLE=unitTest``, ``OPENBSW_PLATFORM=<mcu>``,
+    ``binaryDir=build/tests/<mcu>/<Config>``. Add matching ``buildPresets`` and
+    ``testPresets``."
+    "``cmake/toolchains/ArmNoneEabi-common.cmake``", "Only for a new CPU core. The CPU flags
+    are fixed to ``-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard``. Make them selectable,
+    for example from ``<chip>.cmake``. A non-Arm core needs its own toolchain file."
+
+Bazel
++++++
+
+.. csv-table::
+    :header: "File", "Change"
+    :widths: 32, 68
+
+    "``platforms/<mcu>/**/BUILD.bazel``", "One ``cc_library`` per module with
+    ``target_compatible_with = [""@platforms//os:none""]`` for target-only code. Use
+    ``alias`` with ``select()`` on ``//bazel/config/rtos`` for RTOS specific headers. Chip
+    variants are selected through label flags (for example ``bsp_mcu_chip_headers_impl``)."
+    "``bazel/platform/constraints/soc/BUILD.bazel``", "Add ``constraint_value(name =
+    ""<mcu>"")`` and ``config_setting(name = ""is_<mcu>"")``."
+    "``bazel/platform/BUILD.bazel``", "Add platform ``<mcu>_unit_test`` with
+    ``constraint_values = [soc:<mcu>]`` and ``parents = ["":posix_unit_test""]``. The firmware
+    platform is added per board (see :ref:`porting_new_board`)."
+    "``.bazelrc``", "Add ``build:<mcu>_unit_test --platforms=//bazel/platform:<mcu>_unit_test``."
+    "``bazel/toolchain/arm_none_eabi/gcc/...config.bzl``", "Only for a new CPU core, same
+    reason as for CMake."
 
 CI Changes
 ----------
 
-.. uml::
-    :scale: 100%
+.. code-block:: text
 
-    skinparam shadowing false
-
-    node "GitHub runner (ubuntu)" {
-      node "docker: development image" as DEV {
-        artifact ".ci/build.py\ntests-<mcu>-debug\ntests-<mcu>-release" as B
-        artifact "bazel test\n--config=<mcu>_unit_test" as BZ
-        artifact "clang-tidy (optional)" as CT
-      }
-    }
-    node "GitHub workflows" as WF {
-      artifact "build.yml\nmatrix: preset" as BY
-      artifact "bazel.yml" as BAZ
-      artifact "clang-tidy.yml" as CTY
-    }
-    BY --> B
-    BAZ --> BZ
-    CTY --> CT
+    openbsw/
+    ├── .ci/
+    │   └── ~ build.py                     BuildOpTpl for tests-<mcu>-debug / -release
+    ├── .github/workflows/
+    │   ├── ~ build.yml                    preset matrix
+    │   ├── ~ bazel.yml                    unit-test step
+    │   └── ~ clang-tidy.yml               (optional)
+    └── docker/development/
+        └── ~ Dockerfile                   only for a new toolchain
 
 .. csv-table::
     :header: "File", "Change"
-    :widths: 35, 65
+    :widths: 32, 68
 
-    "``.ci/build.py``", "Add ``BuildOpTpl`` entries for both unit-test presets with
-    ``platforms=[""linux""]``."
-    "``.github/workflows/build.yml``", "Add both presets to ``matrix.preset``, an ``include``
-    entry with ``platform: linux`` and the config, and ``exclude`` entries for compiler or C++
-    standard combinations that are not supported yet."
-    "``.github/workflows/bazel.yml``", "Add a step ``bazel test --config=<mcu>_unit_test //...``."
-    "``.github/workflows/clang-tidy.yml``", "Optional. Add ``tests-<mcu>-release`` to the matrix."
-    "``docker/development/Dockerfile``", "Only if the MCU needs a toolchain other than
-    ``arm-none-eabi`` gcc or clang."
-    "``doc/dev/modules/<mcu>.rst``", "New page that globs ``platforms/<mcu>/**/doc/index``.
-    Add it to the ``Software Modules`` toctree in ``doc/dev/index.rst``."
+    "``.ci/build.py``", "Add a ``BuildOpTpl`` per unit-test preset with ``config_cmd``,
+    ``build_cmd``, ``test_cmd`` (``ctest --preset ...``), ``platforms=[""linux""]`` and
+    ``build_dir=""build/tests/<mcu>/<Config>""``."
+    "``.github/workflows/build.yml``", "Add both presets to ``matrix.preset``. Add an
+    ``include`` entry per preset with ``platform: linux`` and the config. Add ``exclude``
+    entries for compiler or C++ standard combinations that do not build yet."
+    "``.github/workflows/bazel.yml``", "Add a step running
+    ``bazel test --config=<mcu>_unit_test //...`` in the development container."
+    "``.github/workflows/clang-tidy.yml``", "Optional. Add ``tests-<mcu>-release`` and the
+    platform to the matrix."
+    "``docker/development/Dockerfile``", "Only if the MCU needs a compiler other than the
+    installed ``arm-none-eabi`` gcc and clang."
 
-The MCU port has no CI job that builds a firmware image. That is done by the board presets
-(see :ref:`porting_new_board`).
+Firmware build jobs are added with the first board (see :ref:`porting_new_board`).
 
-Build System First or Files First
----------------------------------
+Steps
+-----
 
-.. csv-table::
-    :header: "", "Build system first", "Files first"
-    :widths: 20, 40, 40
+Always set up the build system first, then add the drivers one at a time. Every step ends
+with a green local build and unit-test run.
 
-    "Feedback", "Every driver compiles as soon as it is written.", "First compile after many
-    files exist. Errors pile up."
-    "Unit tests", "Run from the first driver on, also in CI.", "Added late, often skipped."
-    "Rework", "Low. Small, buildable commits.", "High. Paths, targets and includes are fixed
-    at the end."
-    "Effort up front", "Preset, empty ``platforms/<mcu>`` and one stub driver.", "None."
-    "Review", "One small PR per step.", "One large PR."
+#. **Skeleton.** Create ``platforms/<mcu>/CMakeLists.txt``, ``bsp/CMakeLists.txt``,
+   ``unitTest/CMakeLists.txt`` and ``cmake/<chip>.cmake``. Add the unit-test presets and
+   the root ``CMakeLists.txt`` branch.
 
-**Recommendation: build system first.** Create the presets, ``platforms/<mcu>/CMakeLists.txt``
-and the unit-test branch with a single stub driver, and add the CI job. Then add the drivers
-one by one. Each step stays buildable and tested. Copying files first only pays off when the
-port is an almost identical sibling of an existing MCU family.
+   .. code-block:: bash
+
+       cmake --preset tests-<mcu>-debug
+       cmake --build --preset tests-<mcu>-debug
+
+#. **CI.** Add the presets to ``.ci/build.py`` and ``build.yml``. Add the SoC constraint, the
+   ``<mcu>_unit_test`` platform and the ``bazel.yml`` step.
+#. **Vendor code and toolchain.** Add the register headers and startup code to ``bspMcu``.
+   Adapt the toolchain flags if the CPU core is new.
+#. **Mandatory drivers.** Add ``bspTimer``, ``bspInterruptsImpl``, ``bspUart``, ``bspClock``,
+   the reset in ``bspMcu``, ``etlImpl`` and the RTOS port. Add a ``test`` folder for each
+   driver that can run on host.
+#. **First board.** Continue with :ref:`porting_new_board` to build and run a firmware image.
+#. **Optional drivers.** Add CAN, IO, storage, Ethernet and watchdog drivers one at a time,
+   each together with its unit tests and the ``PLATFORM_SUPPORT_*`` switch on the board.
