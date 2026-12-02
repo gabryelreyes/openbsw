@@ -26,7 +26,8 @@ transceivers and the enabled features. Use ``nucleo_g474re`` as a minimal templa
 **Prerequisite:** the MCU port exists and its unit-test preset builds.
 
 ``<board>`` is the board folder name (``nucleo_g474re``). ``<soc>`` is the Bazel SoC
-constraint of the MCU port (``stm32g4``).
+constraint of the MCU port (``stm32g4``). ``<platform>`` is the name of the Bazel firmware
+platform of the board (``stm32g4``).
 
 File Tree
 ---------
@@ -74,10 +75,11 @@ File Tree
     ├── ~ CMakePresets.json                       <board>-freertos / -threadx
     ├── bazel/platform/
     │   └── ~ BUILD.bazel                         firmware platform
-    ├── ~ .bazelrc                                build:<soc>, build:<soc>_threadx
+    ├── ~ .bazelrc                                build:<platform>, build:<platform>_threadx
     └── doc/dev/
-        ├── + platforms/<board>/index.rst         board documentation page
-        └── ~ index.rst                           add the page to "Platforms"
+        ├── + platforms/<board>/index.rst         board documentation page, or a section in
+        │                                         the page of the MCU family
+        └── ~ index.rst                           add a new page to "Platforms"
 
 Every module folder also has ``module.spec`` and, if documented, ``doc/index.rst``.
 
@@ -231,16 +233,17 @@ Bazel
       - One target per board module, for example ``freertos_os_hooks`` in ``main`` and
         ``freertos_core_configuration``.
     * - ``bazel/platform/BUILD.bazel``
-      - Add the firmware ``platform``. Existing ones are named after the SoC
-        (``stm32g4``, ``s32k148``). Set the ``<soc>`` constraint of the MCU and the
-        ``flags``: the ``//bazel/config/features`` values matching ``Options.cmake``, the RTOS,
-        and the label flags pointing to the MCU drivers, the RTOS port and the board
-        modules. Copy the platform of a board with the same MCU. For ThreadX add a
-        ``<soc>_threadx`` variant with ``parents = [":<soc>"]`` that only overrides the RTOS
-        flags.
+      - Add the firmware ``platform``. Its name ``<platform>`` is free. Existing ones are
+        named after the SoC (``stm32g4``, ``s32k148``). A second board with the same SoC
+        needs its own name, for example the board name. Set the ``<soc>`` constraint of the
+        MCU and the ``flags``: the ``//bazel/config/features`` values matching
+        ``Options.cmake``, the RTOS, and the label flags pointing to the MCU drivers, the
+        RTOS port and the board modules. Copy the platform of a board with the same MCU. For
+        ThreadX add a ``<platform>_threadx`` variant with ``parents = [":<platform>"]`` that
+        only overrides the RTOS flags.
     * - ``.bazelrc``
-      - Add ``build:<soc> --platforms=//bazel/platform:<soc>`` and the same for
-        ``<soc>_threadx``.
+      - Add ``build:<platform> --platforms=//bazel/platform:<platform>`` and the same for
+        ``<platform>_threadx``.
 
 CI Changes
 ----------
@@ -269,8 +272,8 @@ CI Changes
         ``platform: arm`` and ``config: RelWithDebInfo``. The ELF artifact upload runs
         automatically for ``arm`` presets.
     * - ``.github/workflows/bazel.yml``
-      - Add a step running ``bazel build --config=<soc> //...`` and one for
-        ``--config=<soc>_threadx``.
+      - Add a step running ``bazel build --config=<platform> //...`` and one for
+        ``--config=<platform>_threadx``.
     * - ``.ci/<board>_pytest.py``
       - Optional. Hardware-in-the-loop tests like ``s32k148_pytest.py``. Needs a self-hosted
         runner with the board attached.
@@ -296,4 +299,5 @@ Always set up the build system first, then adapt the files one at a time.
    the console prints on the terminal UART.
 #. **Features.** Enable one ``PLATFORM_SUPPORT_*`` option at a time. Add the matching system
    (for example ``CanSystem``) and configuration, and update the Bazel platform flags.
-#. **Documentation.** Add ``doc/dev/platforms/<board>/index.rst``.
+#. **Documentation.** Add ``doc/dev/platforms/<board>/index.rst``. If the boards of the MCU
+   family share one page (``doc/dev/platforms/stm32``), add the board to that page instead.
