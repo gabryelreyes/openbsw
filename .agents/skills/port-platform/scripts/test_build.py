@@ -36,8 +36,9 @@ def only_docker(name):
 class FakeExecute:
     """Stands in for subprocess.run: records the commands, returns scripted exit codes."""
 
-    def __init__(self, codes=None):
+    def __init__(self, codes=None, builds=True):
         self.codes = codes or {}
+        self.builds = builds  # False: .ci/build.py finds no matching entry and builds nothing
         self.calls = []
         self.kwargs = []
 
@@ -45,7 +46,9 @@ class FakeExecute:
         self.calls.append(command)
         self.kwargs.append(kwargs)
         code = self.codes.get(len(self.calls), self.codes.get(" ".join(command), 0))
-        return SimpleNamespace(returncode=code, stdout="line 1\nlast words of the tool\n")
+        preset = command[command.index("--preset") + 1] if "--preset" in command else ""
+        built = f'Running build operation "{preset}"\n' if self.builds and preset else ""
+        return SimpleNamespace(returncode=code, stdout=built + "line 1\nlast words of the tool\n")
 
 
 class QuietTestCase(unittest.TestCase):
@@ -154,6 +157,14 @@ class TestRunBuilds(QuietTestCase):
         self.assertIn("nucleo-g474re-threadx", failed[0].message)
         self.assertIn("BuildOpTpl", failed[0].message)
         self.assertNotIn(ci("nucleo-g474re-threadx", "arm", "RelWithDebInfo"), execute.calls)
+
+    def test_ci_runner_that_builds_nothing_is_not_a_silent_pass(self):
+        execute = FakeExecute(builds=False)
+        findings = run_builds(R, CTX, execute=execute, which=everything_installed)
+        failed = [f for f in findings if f.result == Result.FAIL]
+        self.assertEqual(len(failed), 4)
+        self.assertIn("built nothing", failed[0].message)
+        self.assertIn("tests-stm32-debug", failed[0].message)
 
     def test_bazel_test_without_tests_is_not_a_failure(self):
         execute = FakeExecute({"bazel test --config=stm32g4_unit_test //...": 4})

@@ -158,6 +158,48 @@ DEFECTS = [
         (),
     ),
     (storage_on_both_sides(), "board-5-features", Result.FAIL, "eeprom", ("mcu-6-optional",)),
+    # A feature flag that is absent in the platform has its default: false.
+    (
+        drop_line(PLATFORMS, '"--//bazel/config/features:can=true",'),
+        "board-5-features",
+        Result.FAIL,
+        "PLATFORM_SUPPORT_CAN",
+        (),
+    ),
+    # CI skips a preset without telling when the platform of its entries does not fit.
+    (
+        sub(
+            BUILD_YML,
+            '- preset: "nucleo-g474re-freertos"\n            platform: "arm"',
+            '- preset: "nucleo-g474re-freertos"\n            platform: "linux"',
+        ),
+        "board-3-ci",
+        Result.FAIL,
+        "arm",
+        (),
+    ),
+    (
+        sub(
+            ".ci/build.py",
+            'platforms=["arm"],\n        build_dir="build/nucleo-g474re-freertos"',
+            'platforms=["linux"],\n        build_dir="build/nucleo-g474re-freertos"',
+        ),
+        "board-3-ci",
+        Result.FAIL,
+        "arm",
+        (),
+    ),
+    (
+        sub(
+            ".ci/build.py",
+            'platforms=["linux"],\n        build_dir="build/tests/stm32/Debug"',
+            'platforms=["arm"],\n        build_dir="build/tests/stm32/Debug"',
+        ),
+        "mcu-2-ci",
+        Result.FAIL,
+        "linux",
+        (),
+    ),
 ]
 
 
@@ -224,6 +266,14 @@ class TestContext(unittest.TestCase):
 
     def test_mcu_only_collects_socs_of_its_boards(self):
         self.assertEqual(resolve_context(R, "stm32", None, []).socs, ("stm32f4", "stm32g4"))
+
+    def test_new_board_without_bazel_platform_uses_the_socs_of_its_mcu(self):
+        options = BOARDS_DIR + "/demo_board/Options.cmake"
+        repo = Repo(ROOT, {options: 'set(OPENBSW_PLATFORM "stm32" CACHE STRING "" FORCE)\n'})
+        ctx = resolve_context(repo, None, "demo_board", [])
+        self.assertEqual(ctx, Context("stm32", "demo_board", ("stm32f4", "stm32g4")))
+        mcu_ci = {r.step.id: r for r in run(repo, ctx)}["mcu-2-ci"]
+        self.assertEqual(mcu_ci.result, Result.PASS)
 
     def test_explicit_soc_wins(self):
         self.assertEqual(resolve_context(R, "stm32", None, ["x"]).socs, ("x",))

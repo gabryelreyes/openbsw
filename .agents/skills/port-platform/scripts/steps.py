@@ -31,6 +31,7 @@ BUILD_YML = ".github/workflows/build.yml"
 BAZEL_YML = ".github/workflows/bazel.yml"
 BAZELRC = ".bazelrc"
 SOC_CONSTRAINTS = "bazel/platform/constraints/soc/BUILD.bazel"
+BAZEL_FEATURES = "bazel/config/features/BUILD.bazel"
 DOC_INDEX = "doc/dev/index.rst"
 
 SOURCES = (".cpp", ".cc", ".c", ".S", ".s")
@@ -189,21 +190,36 @@ def is_mandatory_module(ctx, rel) -> bool:
     return any(part in MANDATORY_MODULES for part in parts[:2]) or len(parts) == 1
 
 
-def ci_preset_findings(repo, preset) -> list:
+def ci_preset_findings(repo, preset, platform) -> list:
+    """The preset must be wired into CI for the given platform (linux or arm). An entry for
+    another platform does not count: .ci/build.py then builds nothing and still exits with 0."""
     findings = []
-    if not has_line(repo, BUILD_PY, rf'"{re.escape(preset)}"\s*:\s*BuildOpTpl\('):
-        findings.append(fail(f"no BuildOpTpl for preset {preset}", BUILD_PY))
     quoted = re.escape(f'"{preset}"')
+    block = re.search(
+        rf"{quoted}\s*:\s*BuildOpTpl\((.*?)^\s*\),?\s*$",
+        "\n".join(repo.lines(BUILD_PY)),
+        re.S | re.M,
+    )
+    if not block:
+        findings.append(fail(f"no BuildOpTpl for preset {preset}", BUILD_PY))
+    elif not re.search(rf'platforms\s*=\s*\[[^\]]*"{platform}"', block.group(1)):
+        findings.append(fail(f'BuildOpTpl of {preset} must list the platform "{platform}"', BUILD_PY))
     if not has_line(repo, BUILD_YML, rf"^\s*preset:\s*\[.*{quoted}"):
         findings.append(fail(f"preset {preset} is not in matrix.preset", BUILD_YML))
     lines = repo.lines(BUILD_YML)
-    included = any(
-        re.match(rf"\s*-\s*preset:\s*{quoted}\s*$", line)
-        and re.match(r"\s*platform:", lines[i + 1] if i + 1 < len(lines) else "")
-        for i, line in enumerate(lines)
-    )
-    if not included:
+    platforms = [
+        match.group(1)
+        for i, line in enumerate(lines[:-1])
+        if re.match(rf"\s*-\s*preset:\s*{quoted}\s*$", line)
+        for match in [re.match(r"\s*platform:\s*\"?(\w+)\"?\s*$", lines[i + 1])]
+        if match
+    ]
+    if not platforms:
         findings.append(fail(f"no matrix include entry with a platform for {preset}", BUILD_YML))
+    elif platform not in platforms:
+        findings.append(
+            fail(f'the matrix include entry of {preset} must have platform: "{platform}"', BUILD_YML)
+        )
     return findings
 
 
@@ -263,7 +279,7 @@ def mcu_1_skeleton(repo, ctx):
 def mcu_2_ci(repo, ctx):
     findings = []
     for preset in repo.unit_test_presets(ctx.mcu):
-        findings += ci_preset_findings(repo, preset)
+        findings += ci_preset_findings(repo, preset, "linux")
     if not ctx.socs:
         findings.append(fail("no SoC constraint known for this MCU; pass --soc", SOC_CONSTRAINTS))
     platforms = repo.bazel_platforms()
@@ -415,7 +431,7 @@ def board_2_presets(repo, ctx):
 def board_3_ci(repo, ctx):
     findings = []
     for preset in repo.board_presets(ctx.board).values():
-        findings += ci_preset_findings(repo, preset)
+        findings += ci_preset_findings(repo, preset, "arm")
     platforms = repo.firmware_platforms(ctx.board)
     if not platforms:
         return findings + [
@@ -446,6 +462,7 @@ def board_5_features(repo, ctx):
     findings = []
     directory = board_dir(ctx.board)
     options = repo.options(ctx.board)
+    known = set(re.findall(r'bool_flag\(\s*name\s*=\s*"(\w+)"', repo.text(BAZEL_FEATURES)))
     for platform in base_platforms(repo, ctx.board):
         features = dict(
             match.groups()
@@ -455,13 +472,16 @@ def board_5_features(repo, ctx):
         )
         for name, value in options.items():
             feature = name[len("PLATFORM_SUPPORT_") :].lower()
-            if not name.startswith("PLATFORM_SUPPORT_") or feature not in features:
+            if not name.startswith("PLATFORM_SUPPORT_") or feature not in known:
                 continue
-            if (value == "ON") != (features[feature] == "true"):
+            # a feature flag the platform does not set keeps its default, which is false
+            in_bazel = features.get(feature, "false")
+            if (value == "ON") != (in_bazel == "true"):
+                how = "" if feature in features else " (not set, default)"
                 findings.append(
                     fail(
                         f"{name} is {value} in Options.cmake but features:{feature}="
-                        f"{features[feature]} in platform {platform.name}",
+                        f"{in_bazel}{how} in platform {platform.name}",
                         BAZEL_PLATFORMS,
                     )
                 )

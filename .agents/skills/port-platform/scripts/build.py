@@ -122,7 +122,7 @@ def toolchain_info(repo: Repo, execute=subprocess.run, which=shutil.which) -> st
     return f"arm-none-eabi-gcc not found ({where})"
 
 
-def _run(execute, prefix, command, root) -> Finding:
+def _run(execute, prefix, command, root, preset="") -> Finding:
     text = " ".join(command)
     print(f"[build] {text}", file=sys.stderr, flush=True)
     try:
@@ -131,6 +131,13 @@ def _run(execute, prefix, command, root) -> Finding:
     except OSError as error:
         code, output = 1, str(error)
     no_tests = command[:2] == ["bazel", "test"] and code == BAZEL_NO_TESTS
+    if code == 0 and preset and f'Running build operation "{preset}"' not in output:
+        # .ci/build.py exits with 0 when no entry matches the platform, compiler or config
+        return Finding(
+            Result.FAIL,
+            f"{text}: built nothing, the BuildOpTpl of {preset} does not match these arguments",
+            BUILD_PY,
+        )
     if code == 0 or no_tests:
         return Finding(Result.PASS, text)
     tail = "\n".join(output.strip().splitlines()[-TAIL_LINES:])
@@ -156,7 +163,7 @@ def run_builds(repo: Repo, ctx: Context, execute=subprocess.run, which=shutil.wh
                 Finding(Result.FAIL, f"preset {preset} has no BuildOpTpl, not built", BUILD_PY)
             )
             continue
-        findings.append(_run(execute, prefix, command, repo.root))
+        findings.append(_run(execute, prefix, command, repo.root, preset))
     for command in _bazel_builds(repo, ctx):
         findings.append(_run(execute, prefix, command, repo.root))
     return findings
