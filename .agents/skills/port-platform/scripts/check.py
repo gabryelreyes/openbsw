@@ -14,6 +14,7 @@
     check.py --board <board>            MCU port of the board and the board port
     check.py --mcu <mcu>                MCU port only
     check.py --mcu <mcu> --soc <soc>    MCU port without a board yet
+    check.py --board <board> --build    also run the preset and Bazel builds and the unit tests
 
 Nothing is stored: the result is derived from the repository on every run.
 Exit code: 0 no FAIL, 1 at least one FAIL, 2 usage error.
@@ -25,8 +26,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from build import run_builds, toolchain_info
 from repo import Repo, find_root
 from steps import STEPS, Context, Finding, Result, Step, board_dir, boards, mcu_dir
+
+
+BUILD_STEP = Step("build", "Builds and unit tests", "AGENTS.md (Verification Steps)", None)
 
 
 @dataclass(frozen=True)
@@ -121,6 +126,9 @@ def main(argv=None) -> int:
     parser.add_argument("--soc", action="append", default=[], help="Bazel SoC constraint")
     parser.add_argument("--root", help="repository root (default: found from the cwd)")
     parser.add_argument("--json", action="store_true", help="print JSON instead of a table")
+    parser.add_argument("--build", action="store_true",
+                        help="also build the presets and Bazel configs and run the unit tests "
+                        "(slow; uses the development container if cmake is not installed)")
     try:
         args = parser.parse_args(argv)
     except SystemExit as error:
@@ -137,6 +145,11 @@ def main(argv=None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 2
     results = run(repo, ctx)
+    if args.build:
+        findings = [Finding(Result.PASS, "toolchain: " + toolchain_info(repo))]
+        findings += run_builds(repo, ctx)
+        result = max(f.result for f in findings)
+        results.append(StepResult(BUILD_STEP, result, findings))
     if args.json:
         print(render_json(results))
     else:
