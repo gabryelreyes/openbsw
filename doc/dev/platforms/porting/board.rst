@@ -25,85 +25,123 @@ transceivers and the enabled features. Use ``nucleo_g474re`` as a minimal templa
 
 **Prerequisite:** the MCU port exists and its unit-test preset builds.
 
-Files
------
+File Tree
+---------
 
-.. uml::
-    :scale: 100%
+``+`` marks a new file or folder, ``~`` an existing file to change.
 
-    skinparam shadowing false
-    skinparam packageStyle folder
+.. code-block:: text
 
-    package "executables/referenceApp/platforms/<board>" {
-      file "Options.cmake\nOPENBSW_PLATFORM, chip,\nPLATFORM_SUPPORT_*" as OPT
-      file "CMakeLists.txt\nsubdirs + RTOS port aliases" as CM
-      package "main" {
-        file "src/main.cpp" as MAIN
-        file "src/lifecycle/StaticBsp.cpp" as SB
-        file "src/systems/*System.cpp" as SYS
-        file "src/osHooks, src/os/isr" as ISR
-        file "linkerscript" as LD
-      }
-      package "bspConfiguration" {
-        file "uart/UartConfig.h" as UCFG
-        file "can/canConfiguration.h" as CCFG
-        file "io, adc, pwm tables" as IOCFG
-      }
-      file "freeRtosCoreConfiguration\nthreadXCoreConfiguration" as OSCFG
-      file "ethConfiguration (ETHERNET)" as ETHCFG
-      file "safety (WATCHDOG, MPU)" as SAF
-    }
+    openbsw/
+    ├── executables/referenceApp/platforms/
+    │   └── + <board>/
+    │       ├── + Options.cmake                   OPENBSW_PLATFORM, chip, PLATFORM_SUPPORT_*
+    │       ├── + CMakeLists.txt                  subdirectories, RTOS port aliases
+    │       ├── + main/
+    │       │   ├── + CMakeLists.txt, BUILD.bazel
+    │       │   ├── + include/lifecycle/StaticBsp.h
+    │       │   ├── + include/systems/*System.h
+    │       │   ├── + src/main.cpp                platform callouts
+    │       │   ├── + src/lifecycle/StaticBsp.cpp
+    │       │   ├── + src/systems/*System.cpp     BspSystem, CanSystem, ...
+    │       │   ├── + src/os/isr/isr_*.cpp        interrupt handlers
+    │       │   ├── + src/osHooks/freertos/osHooks.cpp
+    │       │   ├── + src/osHooks/threadx/osHooks.cpp
+    │       │   ├── + src/bsp/threadx/tx_*.c/.S   ThreadX low level init
+    │       │   └── + linkerscript/application.ld
+    │       ├── + bspConfiguration/
+    │       │   ├── + CMakeLists.txt, BUILD.bazel
+    │       │   ├── + include/bsp/uart/UartConfig.h
+    │       │   ├── + src/bsp/uart/UartConfig.cpp
+    │       │   ├── + src/bsp/stdIo/stdIo.cpp
+    │       │   ├── + include/bsp/can/canConfiguration.h       (optional)
+    │       │   ├── + include/bsp/io/..., bsp/adc/...          (optional)
+    │       │   └── + include/bsp/eeprom/EepromConfiguration.h (optional)
+    │       ├── + freeRtosCoreConfiguration/
+    │       │   └── + include/os/FreeRtosPlatformConfig.h
+    │       ├── + threadXCoreConfiguration/
+    │       │   └── + include/tx_user.h
+    │       ├── + ethConfiguration/include/ethConfig.h          (optional)
+    │       └── + safety/
+    │           ├── + safeLifecycle/              SafetyManager
+    │           ├── + safeIo/                                  (optional)
+    │           └── + safeMemory/                 MPU, ROM check (optional)
+    ├── ~ CMakeLists.txt                          only for Ethernet: OPENBSW_PLATFORM_DIR
+    ├── ~ CMakePresets.json                       <board>-freertos / -threadx
+    ├── bazel/platform/
+    │   └── ~ BUILD.bazel                         <board> platform
+    ├── ~ .bazelrc                                build:<board>
+    └── doc/dev/
+        ├── + platforms/<board>/index.rst         board documentation page
+        └── ~ index.rst                           add the page to "Platforms"
 
-Classes to Implement
+Every module folder also has ``module.spec`` and, if documented, ``doc/index.rst``.
+
+Files and Interfaces
 --------------------
 
-.. uml::
-    :scale: 100%
+.. list-table::
+    :header-rows: 1
+    :widths: 30 45 25
 
-    skinparam shadowing false
-    hide empty members
-    skinparam class {
-      BackgroundColor<<libs>> #BBDEFB
-      BackgroundColor<<mcu>> #C8E6C9
-      BackgroundColor<<board>> #FFE0B2
-    }
+    * - File
+      - Implements
+      - Required
+    * - ``main/src/main.cpp``
+      - ``main()``, ``platform::platformLifecycleAdd()``, ``platform::getStaticBsp()``,
+        ``setupApplicationsIsr()``, optional ``boardInit()``
+      - always
+    * - ``main/.../StaticBsp.h/.cpp``
+      - Owns and initializes the MCU drivers, ``getEepromDriver()``
+      - always
+    * - ``main/.../BspSystem.h/.cpp``
+      - ``lifecycle::ILifecycleComponent`` running the cyclic driver tasks
+      - always
+    * - ``main/src/os/isr/isr_*.cpp``
+      - Interrupt handlers that forward to the drivers
+      - always
+    * - ``main/src/osHooks/...``
+      - RTOS hooks (idle, tick, stack overflow)
+      - always
+    * - ``main/linkerscript``
+      - Memory layout of the board's chip variant
+      - always
+    * - ``bspConfiguration/.../UartConfig``
+      - Terminal UART instance and pins for ``bsp::Uart``
+      - always
+    * - ``bspConfiguration/.../stdIo.cpp``
+      - ``putByteToStdout()``, ``getByteFromStdin()`` from ``util/stream/BspStubs.h``
+      - always
+    * - ``freeRtosCoreConfiguration``, ``threadXCoreConfiguration``
+      - ``FreeRtosPlatformConfig.h`` (CPU clock, stack sizes), ``tx_user.h``
+      - always
+    * - ``safety/safeLifecycle``
+      - ``SafetyManager`` used by the safety supervisor
+      - always
+    * - ``main/.../CanSystem.h/.cpp``, ``bspConfiguration/.../canConfiguration.h``
+      - ``systems::ICanSystem``, ``lifecycle::ILifecycleComponent``
+      - ``PLATFORM_SUPPORT_CAN``
+    * - ``main/.../<Board>EthernetSystem``, ``ethConfiguration``
+      - ``ethernet::IEthernetDriverSystem``, ``ethConfig.h``
+      - ``PLATFORM_SUPPORT_ETHERNET``
+    * - ``bspConfiguration/.../eeprom``
+      - ``eeprom::IEepromDriver`` instance in ``StaticBsp``
+      - ``PLATFORM_SUPPORT_STORAGE``
+    * - ``bspConfiguration/.../io``, ``adc``
+      - Pin tables for ``Output``, ``DigitalInput``, ``AnalogInput``, ``OutputPwm``
+      - ``PLATFORM_SUPPORT_IO``
+    * - ``safety/safeIo``
+      - Safe state of the outputs
+      - ``PLATFORM_SUPPORT_IO``
+    * - ``main/src/os/isr/isr_wdg.cpp``
+      - Watchdog interrupt handler, forwards to the fault handler
+      - ``PLATFORM_SUPPORT_WATCHDOG``
+    * - ``safety/safeMemory``
+      - MPU setup, protected regions, ROM check
+      - ``PLATFORM_SUPPORT_MPU``, ``PLATFORM_SUPPORT_ROM_CHECK``
 
-    interface "lifecycle::ILifecycleComponent" as ILC <<libs>>
-    interface "systems::ICanSystem" as ICS <<libs>> {
-      getCanTransceiver(busId)
-    }
-    interface "eeprom::IEepromDriver" as IEEP <<libs>>
-
-    class "StaticBsp" as SB <<board>> {
-      init()
-      getEepromDriver()
-    }
-    class "BspSystem" as BS <<board>>
-    class "CanSystem" as CS <<board>>
-    class "main.cpp" as MAIN <<board>> {
-      main()
-      boardInit() optional
-      setupApplicationsIsr()
-      platformLifecycleAdd(mgr, level)
-      getStaticBsp()
-      getCanSystem()
-    }
-
-    class "<Mcu>CanTransceiver" as CT <<mcu>>
-    class "EepromDriver" as ED <<mcu>>
-    class "Uart, Clock, Timer, Io" as DRV <<mcu>>
-
-    ILC <|.. BS
-    ILC <|.. CS
-    ICS <|.. CS
-    CS *-- CT
-    SB *-- ED
-    SB *-- DRV
-    ED ..|> IEEP
-    MAIN --> SB
-    MAIN --> BS
-    MAIN --> CS
-    BS --> SB : cyclic()
+Optional files are only required if the matching ``PLATFORM_SUPPORT_*`` option is ``ON`` in
+``Options.cmake``.
 
 Startup Sequence
 ----------------
@@ -135,68 +173,90 @@ Startup Sequence
 Build System Changes
 --------------------
 
-.. csv-table::
-    :header: "File", "Change"
-    :widths: 35, 65
+CMake
++++++
 
-    "``<board>/Options.cmake``", "Set ``OPENBSW_PLATFORM`` to the MCU folder, the chip variable
-    and all ``PLATFORM_SUPPORT_*`` options. Start with all optional features ``OFF``."
-    "``<board>/CMakeLists.txt``", "Add ``bspConfiguration``, ``main``, ``safety`` and the RTOS
-    core configuration. Create the aliases ``freeRtosPort``, ``freeRtosPortImpl`` or
-    ``threadXPort``, ``threadXPortImpl`` to the RTOS port of the MCU."
-    "``<board>/main/CMakeLists.txt``", "Library ``main`` linked with the MCU drivers and
-    ``startUp`` with the linker script in ``PROP_LINKER_SCRIPT``."
-    "``CMakePresets.json``", "Add ``<board>-freertos`` and ``<board>-threadx`` with
-    ``BUILD_EXECUTABLE=referenceApp``, ``BUILD_TARGET_PLATFORM=<BOARD>``,
-    ``BUILD_TARGET_RTOS`` and the toolchain file. ``BUILD_TARGET_PLATFORM`` in lower case must
-    match the board folder name."
-    "Root ``CMakeLists.txt``", "Only for Ethernet. Map ``BUILD_TARGET_PLATFORM`` to
-    ``OPENBSW_PLATFORM_DIR=platforms/<mcu>``, which provides ``lwipSysArch``."
-    "``bazel/platform/BUILD.bazel``", "Add ``platform(<board>)`` with the SoC constraint, the
-    feature flags and the label flags for MCU drivers, RTOS port and board configuration."
-    "``.bazelrc``", "Add ``build:<board> --platforms=//bazel/platform:<board>``."
-    "``<board>/**/BUILD.bazel``", "One target per board module."
+.. list-table::
+    :header-rows: 1
+    :widths: 32 68
 
-CI and Test Setup
------------------
+    * - File
+      - Change
+    * - ``<board>/Options.cmake``
+      - Set ``OPENBSW_PLATFORM`` to the MCU folder name, the chip variable (for example
+        ``STM32_CHIP``) and every ``PLATFORM_SUPPORT_*`` option. Included by the root
+        ``CMakeLists.txt`` for ``BUILD_EXECUTABLE=referenceApp``.
+    * - ``<board>/CMakeLists.txt``
+      - Add ``bspConfiguration``, ``safety``, ``main`` and, depending on ``BUILD_TARGET_RTOS``,
+        ``freeRtosCoreConfiguration`` or ``threadXCoreConfiguration``. Create the aliases
+        ``freeRtosPort`` and ``freeRtosPortImpl``, or ``threadXPort`` and ``threadXPortImpl``,
+        to the RTOS port of the MCU.
+    * - ``<board>/main/CMakeLists.txt``
+      - Library ``main`` linked with the MCU drivers, ``bspConfiguration``, ``lifecycle`` and
+        ``safeSupervisor``. Library ``startUp`` with the linker script in
+        ``PROP_LINKER_SCRIPT``. Link ``main`` as whole archive.
+    * - ``<board>/bspConfiguration/CMakeLists.txt``
+      - Library ``bspConfiguration`` with the configuration headers and ``stdIo.cpp``.
+    * - ``CMakePresets.json``
+      - Add ``<board>-freertos`` and ``<board>-threadx``: ``BUILD_EXECUTABLE=referenceApp``,
+        ``BUILD_TARGET_PLATFORM=<BOARD>``, ``BUILD_TARGET_RTOS``, the chip variable,
+        ``toolchainFile`` and ``binaryDir=build/<preset>``. Add matching ``buildPresets``.
+        ``BUILD_TARGET_PLATFORM`` in lower case must match the board folder name.
+    * - ``CMakeLists.txt`` (root)
+      - Only for ``PLATFORM_SUPPORT_ETHERNET``. Map ``BUILD_TARGET_PLATFORM`` to
+        ``OPENBSW_PLATFORM_DIR=platforms/<mcu>``, which provides ``lwipSysArch``.
 
-.. uml::
-    :scale: 100%
+Bazel
++++++
 
-    skinparam shadowing false
+.. list-table::
+    :header-rows: 1
+    :widths: 32 68
 
-    node "GitHub runner (ubuntu)" {
-      node "docker: development image" {
-        artifact ".ci/build.py\n<board>-freertos\n<board>-threadx" as B
-        artifact "bazel build --config=<board>" as BZ
-        artifact "app.referenceApp.elf" as ELF
-      }
-    }
-    node "HIL runner (optional, self-hosted)" as HIL {
-      node "<board>" as BRD
-      node "debug probe" as DBG
-      node "USB-CAN / UART" as IF
-    }
-    B --> ELF
-    ELF ..> DBG : flash
-    DBG --> BRD : SWD / JTAG
-    IF --> BRD : CAN, UART
-    HIL ..> IF : pytest
+    * - File
+      - Change
+    * - ``<board>/**/BUILD.bazel``
+      - One target per board module, for example ``freertos_os_hooks`` in ``main`` and
+        ``freertos_core_configuration``.
+    * - ``bazel/platform/BUILD.bazel``
+      - Add ``platform(name = "<board>")`` with the SoC constraint of the MCU and the
+        ``flags``: the ``//bazel/config/features`` values matching ``Options.cmake``, the RTOS,
+        and the label flags pointing to the MCU drivers, the RTOS port and the board
+        modules. Copy the platform of a board with the same MCU.
+    * - ``.bazelrc``
+      - Add ``build:<board> --platforms=//bazel/platform:<board>``.
 
-.. csv-table::
-    :header: "File", "Change"
-    :widths: 35, 65
+CI Changes
+----------
 
-    "``.ci/build.py``", "Add ``BuildOpTpl`` entries for both board presets with
-    ``platforms=[""arm""]`` and ``build_dir=""build/<preset>""``."
-    "``.github/workflows/build.yml``", "Add both presets to ``matrix.preset`` and an ``include``
-    entry with ``platform: arm`` and ``config: RelWithDebInfo``. The ELF artifact upload runs
-    automatically for ``arm`` presets."
-    "``.github/workflows/bazel.yml``", "Add a step ``bazel build --config=<board> //...``."
-    "``.ci/<board>_pytest.py``", "Optional. Hardware-in-the-loop tests like
-    ``s32k148_pytest.py``. Needs a runner with the board attached."
-    "``doc/dev/platforms/<board>/index.rst``", "New page with features, pinout and build
-    instructions. Add it to the ``Platforms`` toctree in ``doc/dev/index.rst``."
+.. code-block:: text
+
+    openbsw/
+    ├── .ci/
+    │   ├── ~ build.py                     BuildOpTpl for <board>-freertos / -threadx
+    │   └── + <board>_pytest.py            (optional) hardware-in-the-loop tests
+    └── .github/workflows/
+        ├── ~ build.yml                    preset matrix
+        └── ~ bazel.yml                    firmware build step
+
+.. list-table::
+    :header-rows: 1
+    :widths: 32 68
+
+    * - File
+      - Change
+    * - ``.ci/build.py``
+      - Add a ``BuildOpTpl`` per board preset with ``config_cmd``, ``build_cmd``,
+        ``platforms=["arm"]`` and ``build_dir="build/<preset>"``.
+    * - ``.github/workflows/build.yml``
+      - Add both presets to ``matrix.preset`` and an ``include`` entry per preset with
+        ``platform: arm`` and ``config: RelWithDebInfo``. The ELF artifact upload runs
+        automatically for ``arm`` presets.
+    * - ``.github/workflows/bazel.yml``
+      - Add a step running ``bazel build --config=<board> //...``.
+    * - ``.ci/<board>_pytest.py``
+      - Optional. Hardware-in-the-loop tests like ``s32k148_pytest.py``. Needs a self-hosted
+        runner with the board attached.
 
 Steps
 -----
