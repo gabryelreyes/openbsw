@@ -83,8 +83,10 @@ def runner_prefix(which=shutil.which):
     return None
 
 
-def _environment() -> dict:
+def _environment(root) -> dict:
     env = dict(os.environ)
+    # docker-compose.yaml mounts ${PWD}; a subprocess keeps the caller's PWD even with cwd set
+    env["PWD"] = str(root)
     env.setdefault("DOCKER_UID", str(os.getuid()))
     env.setdefault("DOCKER_GID", str(os.getgid()))
     env.setdefault("DOCKER_HISTORY", "/dev/null")
@@ -95,7 +97,7 @@ def _execute(execute, prefix, command, root):
     return execute(
         prefix + command,
         cwd=root,
-        env=_environment(),
+        env=_environment(root),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

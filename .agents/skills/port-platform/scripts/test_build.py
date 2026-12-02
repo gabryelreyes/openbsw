@@ -173,6 +173,12 @@ class TestRunBuilds(QuietTestCase):
         self.assertTrue(env["DOCKER_UID"].isdigit())
         self.assertEqual(env["DOCKER_HISTORY"], "/dev/null")
 
+    def test_container_mounts_the_checked_root_and_not_the_callers_directory(self):
+        execute = FakeExecute()
+        with mock.patch.dict("os.environ", {"PWD": "/somewhere/else"}):
+            run_builds(R, CTX, execute=execute, which=only_docker)
+        self.assertEqual(execute.kwargs[0]["env"]["PWD"], str(ROOT))
+
 
 class TestCliBuildRow(unittest.TestCase):
     def call(self, argv):
