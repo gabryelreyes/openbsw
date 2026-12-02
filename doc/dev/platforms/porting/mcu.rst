@@ -194,8 +194,9 @@ Bazel
 
     "``platforms/<mcu>/**/BUILD.bazel``", "One ``cc_library`` per module with
     ``target_compatible_with = [""@platforms//os:none""]`` for target-only code. Use
-    ``alias`` with ``select()`` on ``//bazel/config/rtos`` for RTOS specific headers. Chip
-    variants are selected through label flags (for example ``bsp_mcu_chip_headers_impl``)."
+    ``alias`` with ``select()`` on ``//bazel/config/rtos`` for RTOS specific headers and on
+    ``//bazel/platform/constraints/soc:is_<soc>`` for chip variants (for example
+    ``bsp_mcu_chip_headers``)."
     "``bazel/platform/constraints/soc/BUILD.bazel``", "Add ``constraint_value(name =
     ""<soc>"")`` and ``config_setting(name = ""is_<soc>"")`` per chip family."
     "``bazel/platform/BUILD.bazel``", "Add platform ``<soc>_unit_test`` with

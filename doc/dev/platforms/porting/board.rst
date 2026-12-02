@@ -74,7 +74,7 @@ File Tree
     ├── ~ CMakePresets.json                       <board>-freertos / -threadx
     ├── bazel/platform/
     │   └── ~ BUILD.bazel                         firmware platform
-    ├── ~ .bazelrc                                build:<soc>
+    ├── ~ .bazelrc                                build:<soc>, build:<soc>_threadx
     └── doc/dev/
         ├── + platforms/<board>/index.rst         board documentation page
         └── ~ index.rst                           add the page to "Platforms"
@@ -93,8 +93,8 @@ Files and Interfaces
       - Required
     * - ``main/src/main.cpp``
       - ``main()``, ``platform::platformLifecycleAdd()``, ``platform::getStaticBsp()``,
-        ``setupApplicationsIsr()`` (called by the RTOS port), early init hook called by the
-        startup code (``SystemInit()`` on ``stm32``, ``boardInit()`` on ``s32k1xx``)
+        early init hook called by the startup code (``SystemInit()`` on ``stm32``,
+        ``boardInit()`` on ``s32k1xx``)
       - always
     * - ``main/.../StaticBsp.h/.cpp``
       - Owns and initializes the MCU drivers. ``getEepromDriver()`` only for
@@ -103,6 +103,10 @@ Files and Interfaces
     * - ``main/.../BspSystem.h/.cpp``
       - ``lifecycle::ILifecycleComponent`` running the cyclic driver tasks
       - only if a driver needs a cyclic task
+    * - ``setupApplicationsIsr()`` in ``main.cpp`` or the ThreadX ``osHooks.cpp``
+      - Enables the peripheral interrupts. Called by ``tx_initialize_low_level.S`` and by
+        the ``s32k1xx`` FreeRTOS port. Empty on ``stm32``
+      - ThreadX, or if the FreeRTOS port calls it
     * - ``main/src/os/isr/isr_*.cpp``
       - Interrupt handlers that forward to the drivers
       - always
@@ -174,7 +178,7 @@ Startup Sequence
     M -> LM : addComponent(BspSystem, CanSystem, ...)
     APP -> OS : start scheduler
     OS -> M : setupApplicationsIsr()
-    note right: enable CAN, UART ... IRQs
+    note right: enable CAN, UART ... IRQs\n(ThreadX and s32k1xx FreeRTOS port,\nempty on stm32)
     LM -> LM : init / run components
 
 Build System Changes
@@ -231,10 +235,12 @@ Bazel
         (``stm32g4``, ``s32k148``). Set the ``<soc>`` constraint of the MCU and the
         ``flags``: the ``//bazel/config/features`` values matching ``Options.cmake``, the RTOS,
         and the label flags pointing to the MCU drivers, the RTOS port and the board
-        modules. Copy the platform of a board with the same MCU. Optional: a ``<soc>_threadx``
-        variant with ``parents`` that only overrides the RTOS flags.
+        modules. Copy the platform of a board with the same MCU. For ThreadX add a
+        ``<soc>_threadx`` variant with ``parents = [":<soc>"]`` that only overrides the RTOS
+        flags.
     * - ``.bazelrc``
-      - Add ``build:<soc> --platforms=//bazel/platform:<soc>``.
+      - Add ``build:<soc> --platforms=//bazel/platform:<soc>`` and the same for
+        ``<soc>_threadx``.
 
 CI Changes
 ----------
@@ -247,7 +253,7 @@ CI Changes
     │   └── + <board>_pytest.py            (optional) hardware-in-the-loop tests
     └── .github/workflows/
         ├── ~ build.yml                    preset matrix
-        └── ~ bazel.yml                    firmware build step
+        └── ~ bazel.yml                    firmware build steps
 
 .. list-table::
     :header-rows: 1
@@ -263,7 +269,8 @@ CI Changes
         ``platform: arm`` and ``config: RelWithDebInfo``. The ELF artifact upload runs
         automatically for ``arm`` presets.
     * - ``.github/workflows/bazel.yml``
-      - Add a step running ``bazel build --config=<soc> //...``.
+      - Add a step running ``bazel build --config=<soc> //...`` and one for
+        ``--config=<soc>_threadx``.
     * - ``.ci/<board>_pytest.py``
       - Optional. Hardware-in-the-loop tests like ``s32k148_pytest.py``. Needs a self-hosted
         runner with the board attached.
@@ -283,8 +290,8 @@ Always set up the build system first, then adapt the files one at a time.
        cmake --preset <board>-freertos
        cmake --build --preset <board>-freertos
 
-#. **CI.** Add the presets to ``.ci/build.py`` and ``build.yml``. Add the Bazel platform,
-   the ``.bazelrc`` config and the ``bazel.yml`` step.
+#. **CI.** Add the presets to ``.ci/build.py`` and ``build.yml``. Add the Bazel platforms,
+   the ``.bazelrc`` configs and the ``bazel.yml`` steps.
 #. **Bring-up.** Adapt the clock values, linker script, ``UartConfig`` and ``main.cpp`` until
    the console prints on the terminal UART.
 #. **Features.** Enable one ``PLATFORM_SUPPORT_*`` option at a time. Add the matching system
