@@ -18,135 +18,110 @@ Overview
 --------
 
 The generic stack in ``libs/bsw`` and the generic part of the ``referenceApp`` do not access
-hardware directly. They call a small set of functions and interfaces that a platform must provide.
-A port consists of two parts:
+hardware directly. They call a small set of functions and interfaces that the platform provides.
+A port is split into two parts:
 
-- **MCU part** in ``platforms/<mcu>``: drivers (``bsp/``), ``etlImpl``, vendor code, the
-  toolchain specifics and optionally a ``hardFaultHandler``. It can be reused by several boards.
-- **Board part** in ``executables/referenceApp/platforms/<board>``: ``main``, startup code,
-  linker script, ``StaticBsp``, the lifecycle systems, the board configuration
-  (``bspConfiguration``) and ``Options.cmake``.
-
-Some interfaces are needed by every board. Others are only used if the corresponding
-``PLATFORM_SUPPORT_*`` feature is switched on in the board's ``Options.cmake``. Every option set
-to ``ON`` becomes a preprocessor define of the same name.
+- **MCU port** in ``platforms/<mcu>``: drivers, RTOS port, ETL implementation, vendor headers
+  and the toolchain settings of the chip family. Every board with this MCU reuses it.
+  See :ref:`porting_new_mcu`.
+- **Board port** in ``executables/referenceApp/platforms/<board>``: ``main``, linker script,
+  lifecycle systems, pin and peripheral configuration and the feature selection in
+  ``Options.cmake``. It requires an MCU port. See :ref:`porting_new_board`.
 
 .. uml::
     :scale: 100%
 
-    hide empty members
-    hide circle
     skinparam shadowing false
     skinparam packageStyle rectangle
-    skinparam class {
-      BackgroundColor<<bsw>> #BBDEFB
-      BackgroundColor<<mandatory>> #C8E6C9
-      BackgroundColor<<optional>> #FFE0B2
+
+    package "libs (generic)" #BBDEFB {
+      [libs/bsw\ninterfaces + stack] as BSW
+      [libs/bsp\ngeneric drivers] as LBSP
+      [referenceApp/application] as APP
+    }
+    package "platforms/<mcu>  (MCU port)" #C8E6C9 {
+      [bsp/* drivers] as DRV
+      [3rdparty RTOS port] as RTOS
+      [etlImpl, hardFaultHandler] as ETL
+      [unitTest config] as UT
+    }
+    package "referenceApp/platforms/<board>  (board port)" #FFE0B2 {
+      [main, StaticBsp, systems] as MAIN
+      [bspConfiguration] as CFG
+      [RTOS core configuration] as OSCFG
+      [Options.cmake] as OPT
     }
 
-    package "Generic stack (libs/bsw, referenceApp)" {
-      class "app_main / lifecycle" as APP <<bsw>>
-      class "async (FreeRTOS / ThreadX)" as ASYNC <<bsw>>
-      class "timer / logger / console" as UTIL <<bsw>>
-      class "cpp2can / docan" as CAN <<bsw>>
-      class "cpp2ethernet / lwip / doip" as ETH <<bsw>>
-      class "storage" as STO <<bsw>>
-      class "DemoSystem / UDS DIDs" as DEMO <<bsw>>
-      class "safety" as SAFE <<bsw>>
-    }
+    DRV ..|> BSW : implements
+    DRV ..|> LBSP : implements
+    MAIN --> DRV : instantiates
+    CFG --> DRV : configures
+    OSCFG --> RTOS : configures
+    APP --> MAIN : platform callouts
+    OPT ..> DRV : selects OPENBSW_PLATFORM
 
-    package "Platform: mandatory" {
-      class "Platform entry" as I_PLAT <<mandatory>>
-      class "OS port" as I_OS <<mandatory>>
-      class "Interrupt lock" as I_IRQ <<mandatory>>
-      class "System timer" as I_TIME <<mandatory>>
-      class "UART + stdio" as I_UART <<mandatory>>
-      class "Reset" as I_RST <<mandatory>>
-    }
-
-    package "Platform: optional (PLATFORM_SUPPORT_*)" {
-      class "CAN" as I_CAN <<optional>>
-      class "ETHERNET" as I_ETH <<optional>>
-      class "STORAGE" as I_STO <<optional>>
-      class "IO" as I_IO <<optional>>
-      class "WATCHDOG / MPU / ROM_CHECK" as I_SAFE <<optional>>
-    }
-
-    APP --> I_PLAT
-    APP --> I_RST
-    ASYNC --> I_OS
-    ASYNC --> I_IRQ
-    UTIL --> I_TIME
-    UTIL --> I_UART
-    CAN ..> I_CAN
-    ETH ..> I_ETH
-    STO ..> I_STO
-    DEMO ..> I_IO
-    SAFE ..> I_SAFE
-
-Mandatory Interfaces
---------------------
+Which Interface Belongs Where
+-----------------------------
 
 .. csv-table::
-    :header: "Interface", "What to Provide"
-    :widths: 20, 80
+    :header: "Interface", "MCU Port", "Board Port", "Gate"
+    :widths: 25, 30, 35, 10
 
-    "Platform entry", "``main()``, which initializes ``StaticBsp`` and calls ``app_main()``.
-    ``platform::platformLifecycleAdd(manager, level)`` to add the board systems (for example
-    ``BspSystem``, ``CanSystem``) to the lifecycle manager. ``platform::getStaticBsp()``.
-    Startup code, vector table, linker script and clock setup."
-    "OS port", "RTOS port configuration (for example ``os/FreeRtosPlatformConfig.h``),
-    OS hooks and the ``setupApplicationsIsr()`` callout. Task and ISR group configuration
-    comes from ``asyncCoreConfiguration`` and ``asyncBinding``."
-    "Interrupt lock", "``interrupts/suspendResumeAllInterrupts.h`` and
-    ``interrupts/disableEnableAllInterrupts.h`` (module ``bspInterruptsImpl``)."
-    "System timer", "The C functions declared in ``bsp/timer/SystemTimer.h``:
-    ``initSystemTimer()``, ``getSystemTicks*()``, ``getSystemTime{Us,Ms,Ns}*()``,
-    ``sysDelayUs()`` and ``getFastTicks*()``."
-    "UART + stdio", "``bsp/Uart.h`` with a ``bsp::Uart`` that fulfills ``bsp::UartConcept``
-    and provides ``Uart::getInstance(Uart::Id::TERMINAL)``. ``putByteToStdout()`` and
-    ``getByteFromStdin()`` from ``util/stream/BspStubs.h``, used by the logger and console."
-    "Reset", "``softwareSystemReset()`` in ``reset/softwareSystemReset.h`` (module ``bspMcu``)."
-    "ETL", "``etlImpl``: the ETL error handler and platform specific ETL profile settings."
+    "Startup, vector table", "chip startup code", "linker script, optional ``boardInit()``", "always"
+    "Clock", "``bspClock`` driver", "clock tree values", "always"
+    "``SystemTimer.h``", "timer driver", "-", "always"
+    "Interrupt lock", "``bspInterruptsImpl``", "-", "always"
+    "``bsp::Uart``, stdio", "UART driver", "``UartConfig``, pins", "always"
+    "``softwareSystemReset()``", "``bspMcu``", "-", "always"
+    "RTOS port", "FreeRTOS / ThreadX core port", "``FreeRtosPlatformConfig.h``, OS hooks", "always"
+    "ETL", "``etlImpl``", "``etl_profile``", "always"
+    "Platform callouts", "-", "``main``, ``platformLifecycleAdd``, ``getStaticBsp``", "always"
+    "``ICanTransceiver``", "CAN controller driver", "``CanSystem``, ``canConfiguration.h``", "CAN"
+    "``IEthernetDriverSystem``", "MAC driver, ``lwipSysArch``", "PHY, ``ethConfig.h``", "ETHERNET"
+    "``IEepromDriver``", "flash / EEPROM driver", "``StaticBsp::getEepromDriver()``", "STORAGE"
+    "``Output``, ``DigitalInput`` ...", "GPIO, ADC, PWM drivers", "IO tables", "IO"
+    "``bsp::Watchdog``", "``safeBspMcuWatchdog``", "timeout", "WATCHDOG"
+    "MPU, ROM check", "MPU driver", "memory regions in linker script", "MPU, ROM_CHECK"
 
-Optional Interfaces
--------------------
+``Gate`` is the ``PLATFORM_SUPPORT_<Gate>`` option in ``Options.cmake``. Every option set to
+``ON`` becomes a preprocessor define of the same name. The options ``TRANSPORT``, ``UDS``,
+``OBD_UDS_ADDRESSING``, ``PROGRAMMING_SESSION``, ``UDS_DEMO_SERVICES`` and ``MIDDLEWARE`` need no
+platform code.
 
-.. csv-table::
-    :header: "Option", "What to Provide"
-    :widths: 25, 75
+Recommended Order
+-----------------
 
-    "``PLATFORM_SUPPORT_CAN``", "``systems::getCanSystem()`` returning a ``can::ICanSystem``.
-    One ``can::ICanTransceiver`` per bus, usually derived from ``can::AbstractCANTransceiver``.
-    Optionally a ``CanPhy`` for the transceiver chip."
-    "``PLATFORM_SUPPORT_ETHERNET``, ``PLATFORM_SUPPORT_IPV6``", "``systems::getEthernetSystem()``
-    returning an ``ethernet::IEthernetDriverSystem``. ``ethConfig.h`` and an lwIP ``sys_arch``
-    port (``lwipSysArch``)."
-    "``PLATFORM_SUPPORT_STORAGE``", "``StaticBsp::getEepromDriver()`` returning an
-    ``eeprom::IEepromDriver``."
-    "``PLATFORM_SUPPORT_IO``", "``DigitalInput``, ``Output``, ``OutputPwm`` and ``AnalogInput``
-    with the board tables in ``bspConfiguration``. See :ref:`learning_hwio`."
-    "``PLATFORM_SUPPORT_WATCHDOG``", "``watchdog/Watchdog.h`` with ``bsp::Watchdog``
-    (module ``safeBspMcuWatchdog``)."
-    "``PLATFORM_SUPPORT_MPU``, ``PLATFORM_SUPPORT_ROM_CHECK``", "MPU setup, the linker symbols
-    of the protected regions and the ROM range for the CRC check. MPU also requires
-    ``PLATFORM_SUPPORT_IO``."
+.. uml::
+    :scale: 100%
 
-The options ``TRANSPORT``, ``UDS``, ``OBD_UDS_ADDRESSING``, ``PROGRAMMING_SESSION``,
-``UDS_DEMO_SERVICES`` and ``MIDDLEWARE`` only select application features and need no
-platform code. UDS still needs CAN or Ethernet as transport.
+    skinparam shadowing false
+    |MCU port|
+    start
+    :Build system skeleton
+    (preset, platforms/<mcu>, toolchain);
+    :Unit-test preset + CI job
+    (host build of drivers with mocks);
+    :Mandatory drivers
+    (timer, interrupts, UART, reset, RTOS port);
+    |Board port|
+    :Board skeleton, all gates OFF
+    (Options.cmake, main, linker script);
+    :Board preset + CI build job;
+    :Bring-up on hardware
+    (console prints);
+    repeat
+      |MCU port|
+      :Optional driver (CAN, IO, ...);
+      |Board port|
+      :Enable PLATFORM_SUPPORT_<X>;
+    repeat while (more features?)
+    stop
 
-Steps
------
+The MCU port can only be tested on host with mocks. The first board is therefore developed
+together with the MCU port. Further boards with the same MCU only need a board port.
 
-#. Create ``platforms/<mcu>`` with ``bsp/``, ``etlImpl`` and the vendor headers. Copy the
-   structure of the closest existing platform.
-#. Create ``executables/referenceApp/platforms/<board>`` with ``Options.cmake``, ``main``,
-   ``bspConfiguration`` and the RTOS core configuration. Start with all optional features set
-   to ``OFF``.
-#. Add a CMake preset that sets ``BUILD_TARGET_PLATFORM`` to the board name and selects a
-   toolchain file.
-#. Bring up the mandatory interfaces until the console prints on the terminal UART.
-#. Enable the optional features one by one as the drivers become available.
+.. toctree::
+    :maxdepth: 1
 
-Use the ``posix`` platform as the minimal reference and ``s32k148evb`` as the most complete one.
+    mcu
+    board
