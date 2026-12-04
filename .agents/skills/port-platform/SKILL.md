@@ -91,9 +91,9 @@ it. The full `--build` of the check is for the end, it takes long.
 ## 3. Check
 
 ```bash
-python3 .agents/skills/port-platform/scripts/check.py --board <board>           # MCU + board
-python3 .agents/skills/port-platform/scripts/check.py --mcu <mcu> --soc <soc>   # no board yet
-python3 .agents/skills/port-platform/scripts/check.py --board <board> --build   # + real builds
+python3 tools/port_check/check.py --board <board>           # MCU + board
+python3 tools/port_check/check.py --mcu <mcu> --soc <soc>   # no board yet
+python3 tools/port_check/check.py --board <board> --build   # + real builds
 ```
 
 One row per step of the guide; the `GUIDE` column names the section to read.
