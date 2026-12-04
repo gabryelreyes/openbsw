@@ -14,7 +14,6 @@
     check.py --board <board>            MCU port of the board and the board port
     check.py --mcu <mcu>                MCU port only
     check.py --mcu <mcu> --soc <soc>    MCU port without a board yet
-    check.py --board <board> --build    also run the preset and Bazel builds and the unit tests
     check.py --all                      every port of the repository, as the CI job does
 
 Nothing is stored: the result is derived from the repository on every run.
@@ -27,24 +26,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from build import run_builds, toolchain_info
-from known import KNOWN_FILE, KNOWN_FINDINGS
 from repo import BOARDS_DIR, HOST_PLATFORMS, MCUS_DIR, Repo, find_root
-from steps import (
-    STEPS,
-    Context,
-    Finding,
-    Result,
-    Step,
-    board_dir,
-    boards,
-    boards_of,
-    fail,
-    mcu_dir,
-)
-
-
-BUILD_STEP = Step("build", "Builds and unit tests", "AGENTS.md (Verification Steps)", None)
+from steps import STEPS, Context, Finding, Result, Step, board_dir, boards, boards_of, mcu_dir
 
 
 @dataclass(frozen=True)
@@ -120,34 +103,6 @@ def all_ports(repo: Repo) -> list:
     return ports
 
 
-def apply_known(results: list, ctx: Context, known: dict = None) -> list:
-    """Turn the findings recorded in known.py into KNOWN. A record without a finding is a
-    FAIL, so that the record is removed together with the inconsistency."""
-    known = KNOWN_FINDINGS if known is None else known
-    records = known.get(ctx.board or ctx.mcu, {})
-    applied = []
-    for r in results:
-        needles = list(records.get(r.step.id, ()))
-        findings = []
-        for finding in r.findings:
-            hit = next(
-                (n for n in needles if finding.result == Result.FAIL and n in finding.message),
-                None,
-            )
-            if hit is None:
-                findings.append(finding)
-            else:
-                needles.remove(hit)
-                findings.append(Finding(Result.KNOWN, finding.message, finding.path))
-        findings += [
-            fail(f'the known finding "{n}" of {r.step.id} is gone: remove the record', KNOWN_FILE)
-            for n in needles
-        ]
-        result = max((f.result for f in findings), default=Result.PASS)
-        applied.append(StepResult(r.step, result, findings))
-    return applied
-
-
 def render_table(results: list) -> str:
     width = max(len(r.step.id) for r in results)
     lines = [f"{'STEP':<{width}}  RESULT  GUIDE"]
@@ -203,7 +158,7 @@ def check_all(repo: Repo, as_json: bool) -> int:
         except ValueError as error:
             errors.append(str(error))
             continue
-        checked.append((ctx, apply_known(run(repo, ctx), ctx)))
+        checked.append((ctx, run(repo, ctx)))
     bad = [ctx.board or ctx.mcu for ctx, results in checked if _failed(results)]
     if as_json:
         print(
@@ -241,19 +196,15 @@ def main(argv=None) -> int:
     parser.add_argument("--board", help="board folder below executables/referenceApp/platforms/")
     parser.add_argument("--soc", action="append", default=[], help="Bazel SoC constraint")
     parser.add_argument("--all", action="store_true",
-                        help="check every port of the repository (no --mcu, --board, --soc, "
-                        "--build)")
+                        help="check every port of the repository (no --mcu, --board, --soc)")
     parser.add_argument("--root", help="repository root (default: found from the cwd)")
     parser.add_argument("--json", action="store_true", help="print JSON instead of a table")
-    parser.add_argument("--build", action="store_true",
-                        help="also build the presets and Bazel configs and run the unit tests "
-                        "(slow; uses the development container if cmake is not installed)")
     try:
         args = parser.parse_args(argv)
     except SystemExit as error:
         return 2 if error.code else 0
     one_port = args.mcu or args.board
-    if args.all == bool(one_port) or (args.all and (args.soc or args.build)):
+    if args.all == bool(one_port) or (args.all and args.soc):
         parser.print_usage(sys.stderr)
         print("error: pass --mcu, --board or both, or --all alone", file=sys.stderr)
         return 2
@@ -266,12 +217,7 @@ def main(argv=None) -> int:
     except (FileNotFoundError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    results = apply_known(run(repo, ctx), ctx)
-    if args.build:
-        findings = [Finding(Result.PASS, "toolchain: " + toolchain_info(repo))]
-        findings += run_builds(repo, ctx)
-        result = max(f.result for f in findings)
-        results.append(StepResult(BUILD_STEP, result, findings))
+    results = run(repo, ctx)
     if args.json:
         print(render_json(results))
     else:

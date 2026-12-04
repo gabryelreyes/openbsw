@@ -9,8 +9,12 @@
 # *******************************************************************************
 
 import json
+import sys
 import unittest
 from pathlib import Path
+
+# the scripts are plain modules in the parent folder
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from repo import MARKER, Repo, find_root
 
