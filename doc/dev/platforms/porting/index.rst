@@ -258,11 +258,10 @@ CMake, Bazel and CI settings against the steps of this guide. It prints one resu
       - Something is missing or inconsistent. The finding names the file.
     * - ``MANUAL``
       - Cannot be checked (bring-up on hardware).
-    * - ``KNOWN``
-      - A ``FAIL`` of an existing port that is recorded in ``tools/port_check/known.py``.
 
-The ``port-check`` CI job runs ``--all`` on every pull request and fails on a ``FAIL``. It
-finds the ports by their folders, so a new port is checked without a change to the job.
+The check reads files only. It does not build: the builds are part of CI. The ``port-check``
+CI job runs ``--all`` on every pull request and fails on a ``FAIL``. It finds the ports by
+their folders, so a new port is checked without a change to the job.
 
 .. toctree::
     :maxdepth: 1

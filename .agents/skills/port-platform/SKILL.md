@@ -86,14 +86,13 @@ python3 .ci/build.py --preset <board>-freertos --platform arm --cxxid gcc --cxxs
 ```
 
 Plain `cmake --preset` does not find the ARM compiler in the container; `.ci/build.py` selects
-it. The full `--build` of the check is for the end, it takes long.
+it.
 
 ## 3. Check
 
 ```bash
 python3 tools/port_check/check.py --board <board>           # MCU + board
 python3 tools/port_check/check.py --mcu <mcu> --soc <soc>   # no board yet
-python3 tools/port_check/check.py --board <board> --build   # + real builds
 python3 tools/port_check/check.py --all                     # every port, as CI does
 ```
 
@@ -105,17 +104,13 @@ One row per step of the guide; the `GUIDE` column names the section to read.
 | TODO | structure is there, stub markers remain |
 | FAIL | missing or inconsistent; the finding names the file |
 | MANUAL | cannot be checked (hardware bring-up); the developer confirms |
-| KNOWN | a FAIL recorded in `tools/port_check/known.py`; not for new ports |
 
 - The check keeps no state. Run it again instead of tracking progress yourself.
-- `--build` builds the unit-test and board presets through `.ci/build.py`, runs the unit tests
-  and builds the Bazel configs. It is slow, uses the development container when `cmake` is not
-  installed, and rebuilds from scratch: `.ci/build.py` deletes the build directory of each
-  preset first. Say so before running it. Report the toolchain line it prints.
+- The check reads files only and builds nothing. Builds are the two commands of "Scaffold"
+  and CI.
 - `--json` gives the same result for further processing. Exit code 1 means at least one FAIL.
 - A finding that looks wrong usually means the guide and the repository disagree. Say so. Do
-  not edit the check or `known.py` to make one port pass: fix the guide, or the check for all
-  ports.
+  not edit the check to make one port pass: fix the guide, or the check for all ports.
 - CI runs `--all` in the `port-check` job. It finds the ports by their folders, so a new port
   needs no CI change for it, and a FAIL blocks the pull request.
 
@@ -135,6 +130,7 @@ One row per step of the guide; the `GUIDE` column names the section to read.
 
 ## 5. Done
 
-Every step is PASS, the developer confirmed the MANUAL step, `--build` is green. Report the
-compiler, the presets and whether the builds ran in the development container. CI on the pushed
-commit is a separate proof and the developer's to obtain.
+Every step is PASS, the developer confirmed the MANUAL step, and the unit-test and board
+presets build (commands of "Scaffold"). Report the compiler, the presets and whether the builds
+ran in the development container. CI on the pushed commit builds everything, CMake and Bazel;
+it is a separate proof and the developer's to obtain.

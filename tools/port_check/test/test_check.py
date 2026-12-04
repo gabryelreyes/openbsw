@@ -13,11 +13,14 @@ import io
 import json
 import os
 import re
+import sys
 import unittest
 from pathlib import Path
 
-from check import all_ports, apply_known, check_all, main, render_json, render_table, resolve_context, run
-from known import KNOWN_FINDINGS
+# the scripts are plain modules in the parent folder
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from check import all_ports, check_all, main, render_json, render_table, resolve_context, run
 from repo import BOARDS_DIR, MARKER, Repo, find_root
 from steps import STEPS, Context, Result
 
@@ -211,12 +214,7 @@ class TestExistingPorts(unittest.TestCase):
                     for r in run(R, resolve_context(R, mcu, board, []))
                     if r.result in (Result.FAIL, Result.TODO)
                 }
-                known = KNOWN_FINDINGS.get(board, {})
-                self.assertEqual(set(bad), set(known))
-                for step_id, needles in known.items():
-                    self.assertEqual(len(bad[step_id]), len(needles))
-                    for message, needle in zip(bad[step_id], needles):
-                        self.assertIn(needle, message)
+                self.assertEqual(bad, {})
 
     def test_existing_mcu_ports_pass_without_board(self):
         for mcu in ("stm32", "s32k1xx"):
@@ -348,52 +346,6 @@ class TestCheckAll(unittest.TestCase):
         self.assertIn(f"Ports: {len(PORTS)} checked, 0 with FAIL", out)
 
 
-class TestKnownFindings(unittest.TestCase):
-    CTX = Context("stm32", "nucleo_g474re", ("stm32g4",))
-
-    def applied(self, repo, known):
-        return {r.step.id: r for r in apply_known(run(repo, self.CTX), self.CTX, known)}
-
-    def test_recorded_finding_becomes_known(self):
-        repo = Repo(ROOT, set_gate(OPTIONS, "PLATFORM_SUPPORT_CAN", "OFF"))
-        known = {"nucleo_g474re": {"board-5-features": ["PLATFORM_SUPPORT_CAN"]}}
-        step = self.applied(repo, known)["board-5-features"]
-        self.assertEqual(step.result, Result.KNOWN)
-        self.assertEqual([f.result for f in step.findings], [Result.KNOWN])
-
-    def test_other_findings_of_the_step_still_fail(self):
-        repo = Repo(ROOT, set_gate(OPTIONS, "PLATFORM_SUPPORT_CAN", "OFF"))
-        known = {"nucleo_g474re": {"board-5-features": ["PLATFORM_SUPPORT_IO"]}}
-        step = self.applied(repo, known)["board-5-features"]
-        self.assertEqual(step.result, Result.FAIL)
-        self.assertIn("PLATFORM_SUPPORT_CAN", step.findings[0].message)
-
-    def test_record_without_finding_fails(self):
-        known = {"nucleo_g474re": {"board-5-features": ["PLATFORM_SUPPORT_CAN"]}}
-        step = self.applied(R, known)["board-5-features"]
-        self.assertEqual(step.result, Result.FAIL)
-        self.assertIn("is gone", step.findings[0].message)
-
-    def test_records_of_other_ports_do_not_apply(self):
-        repo = Repo(ROOT, set_gate(OPTIONS, "PLATFORM_SUPPORT_CAN", "OFF"))
-        known = {"nucleo_f413zh": {"board-5-features": ["PLATFORM_SUPPORT_CAN"]}}
-        self.assertEqual(self.applied(repo, known)["board-5-features"].result, Result.FAIL)
-
-    def test_todo_is_never_known(self):
-        repo = Repo(ROOT, {TIMER_SRC: R.text(TIMER_SRC) + "// " + MARKER + ": implement\n"})
-        known = {"nucleo_g474re": {"mcu-4-mandatory": ["stub marker"]}}
-        step = self.applied(repo, known)["mcu-4-mandatory"]
-        self.assertEqual(step.result, Result.FAIL)
-        self.assertEqual({f.result for f in step.findings}, {Result.TODO, Result.FAIL})
-
-    def test_records_name_existing_ports_and_steps(self):
-        boards = {board for _, board in all_ports(R)}
-        steps = {s.id for s in STEPS}
-        for port, records in KNOWN_FINDINGS.items():
-            self.assertIn(port, boards)
-            self.assertLessEqual(set(records), steps)
-
-
 class TestCli(unittest.TestCase):
     def call(self, argv):
         out, err = io.StringIO(), io.StringIO()
@@ -409,7 +361,7 @@ class TestCli(unittest.TestCase):
 
     def test_usage(self):
         self.assertEqual(self.call([])[0], 2)
-        for extra in (["--board", "x"], ["--mcu", "x"], ["--soc", "x"], ["--build"]):
+        for extra in (["--board", "x"], ["--mcu", "x"], ["--soc", "x"]):
             self.assertEqual(self.call(["--all", "--root", str(ROOT)] + extra)[0], 2)
 
     def test_all_ports_of_the_repository(self):
@@ -427,11 +379,6 @@ class TestCli(unittest.TestCase):
         self.assertEqual(sorted(d["board"] for d in data), sorted(b for _, b in PORTS))
         self.assertEqual(set(data[0]), {"mcu", "board", "soc", "steps"})
         self.assertEqual(len(data[0]["steps"]), len(STEPS))
-
-    def test_known_finding_does_not_fail_the_port(self):
-        code, out = self.call(["--board", "s32k148evb", "--root", str(ROOT)])
-        self.assertEqual(code, 0)
-        self.assertRegex(out, r"board-5-features\s+KNOWN")
 
     def test_existing_board_exit_code_and_table(self):
         code, out = self.call(["--board", "nucleo_g474re", "--root", str(ROOT)])

@@ -92,9 +92,8 @@ class Result(enum.IntEnum):
 
     PASS = 0
     MANUAL = 1
-    KNOWN = 2  # a FAIL that is recorded in known.py
-    TODO = 3
-    FAIL = 4
+    TODO = 2
+    FAIL = 3
 
 
 @dataclass(frozen=True)
