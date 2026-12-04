@@ -20,6 +20,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 BOARDS_DIR = "executables/referenceApp/platforms"
+MCUS_DIR = "platforms"
+# Platforms that run on the host. They are not ports in the sense of the porting guide.
+HOST_PLATFORMS = ("posix",)
 MARKER = "TODO(port-platform)"
 ROOT_FILE = "CMakePresets.json"
 BAZEL_PLATFORMS = "bazel/platform/BUILD.bazel"

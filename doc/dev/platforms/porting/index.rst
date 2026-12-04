@@ -232,6 +232,38 @@ the MCU and finally the specific board.
 The first board is developed together with its MCU port. Further boards with the same MCU
 only need a board port.
 
+Checking a Port
+---------------
+
+``tools/port_check/check.py`` checks the file structure of a port and the consistency of its
+CMake, Bazel and CI settings against the steps of this guide. It prints one result per step:
+
+.. code-block:: bash
+
+    python3 tools/port_check/check.py --board <board>           # MCU port and board port
+    python3 tools/port_check/check.py --mcu <mcu> --soc <soc>   # MCU port without a board
+    python3 tools/port_check/check.py --all                     # every port
+
+.. list-table::
+    :header-rows: 1
+    :widths: 15 85
+
+    * - Result
+      - Meaning
+    * - ``PASS``
+      - Everything the step needs is there and consistent.
+    * - ``TODO``
+      - The structure is there, ``TODO(port-platform)`` stub markers remain.
+    * - ``FAIL``
+      - Something is missing or inconsistent. The finding names the file.
+    * - ``MANUAL``
+      - Cannot be checked (bring-up on hardware).
+    * - ``KNOWN``
+      - A ``FAIL`` of an existing port that is recorded in ``tools/port_check/known.py``.
+
+The ``port-check`` CI job runs ``--all`` on every pull request and fails on a ``FAIL``. It
+finds the ports by their folders, so a new port is checked without a change to the job.
+
 .. toctree::
     :maxdepth: 1
 
