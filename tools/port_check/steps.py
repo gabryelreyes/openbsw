@@ -23,7 +23,7 @@ import re
 from dataclasses import dataclass
 from typing import Callable
 
-from repo import BAZEL_PLATFORMS, BOARDS_DIR, RTOSES, Repo
+from repo import BAZEL_PLATFORMS, BOARDS_DIR, MCUS_DIR, RTOSES, Repo
 
 ROOT_CMAKE = "CMakeLists.txt"
 BUILD_PY = ".ci/build.py"
@@ -92,8 +92,9 @@ class Result(enum.IntEnum):
 
     PASS = 0
     MANUAL = 1
-    TODO = 2
-    FAIL = 3
+    KNOWN = 2  # a FAIL that is recorded in known.py
+    TODO = 3
+    FAIL = 4
 
 
 @dataclass(frozen=True)
@@ -126,7 +127,7 @@ def fail(message, path=""):
 
 
 def mcu_dir(ctx):
-    return f"platforms/{ctx.mcu}"
+    return f"{MCUS_DIR}/{ctx.mcu}"
 
 
 def board_dir(board):

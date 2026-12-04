@@ -1,0 +1,37 @@
+# *******************************************************************************
+# Copyright (c) 2026 Accenture
+#
+# This program and the accompanying materials are made available under the
+# terms of the Apache License Version 2.0 which is available at
+# https://www.apache.org/licenses/LICENSE-2.0
+#
+# SPDX-License-Identifier: Apache-2.0
+# *******************************************************************************
+
+# Checks the file structure of every MCU and board port and the consistency of its
+# CMake, Bazel and CI settings against the porting guide (doc/dev/platforms/porting).
+
+name: Port check
+
+on: [workflow_call]
+
+permissions:
+  contents: read
+
+jobs:
+  port-check:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Run the unit tests of the port check
+        run: python3 -m unittest discover -s tools/port_check -p 'test_*.py'
+
+      - name: Check all ports
+        run: python3 tools/port_check/check.py --all

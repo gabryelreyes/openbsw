@@ -94,6 +94,7 @@ it. The full `--build` of the check is for the end, it takes long.
 python3 tools/port_check/check.py --board <board>           # MCU + board
 python3 tools/port_check/check.py --mcu <mcu> --soc <soc>   # no board yet
 python3 tools/port_check/check.py --board <board> --build   # + real builds
+python3 tools/port_check/check.py --all                     # every port, as CI does
 ```
 
 One row per step of the guide; the `GUIDE` column names the section to read.
@@ -104,6 +105,7 @@ One row per step of the guide; the `GUIDE` column names the section to read.
 | TODO | structure is there, stub markers remain |
 | FAIL | missing or inconsistent; the finding names the file |
 | MANUAL | cannot be checked (hardware bring-up); the developer confirms |
+| KNOWN | a FAIL recorded in `tools/port_check/known.py`; not for new ports |
 
 - The check keeps no state. Run it again instead of tracking progress yourself.
 - `--build` builds the unit-test and board presets through `.ci/build.py`, runs the unit tests
@@ -112,7 +114,10 @@ One row per step of the guide; the `GUIDE` column names the section to read.
   preset first. Say so before running it. Report the toolchain line it prints.
 - `--json` gives the same result for further processing. Exit code 1 means at least one FAIL.
 - A finding that looks wrong usually means the guide and the repository disagree. Say so. Do
-  not edit the check to make one port pass: fix the guide, or the check for all ports.
+  not edit the check or `known.py` to make one port pass: fix the guide, or the check for all
+  ports.
+- CI runs `--all` in the `port-check` job. It finds the ports by their folders, so a new port
+  needs no CI change for it, and a FAIL blocks the pull request.
 
 ## 4. Guide loop
 
