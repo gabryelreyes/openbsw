@@ -9,6 +9,7 @@ target_link_libraries(
     bspConfiguration
     PUBLIC bsp
            bspAdc
+           bspCharInputOutput
            bspInterrupts
            bspIo
            bspMcu

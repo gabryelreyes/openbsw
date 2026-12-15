@@ -36,6 +36,7 @@ cc_library(
     deps = [
         ":bsp_configuration_headers",
         "//libs/3rdparty/etl",
+        "//libs/bsp/bspCharInputOutput:bsp_char_input_output",
         "//libs/bsp/bspInterrupts:bsp_interrupts",
         "//libs/bsp/bspOutputPwm:bsp_output_pwm",
         "//libs/bsw/bsp",
