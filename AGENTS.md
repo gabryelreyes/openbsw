@@ -40,6 +40,7 @@ matching task, read the skill file and follow it.
 
 | Skill | Use when |
 | --- | --- |
+| [port-platform](.agents/skills/port-platform/SKILL.md) | Porting to a new MCU, chip family or board, or checking what is missing in a port |
 | [release](.agents/skills/release/SKILL.md) | Cutting a release or bugfix release, preparing release notes, version bumps, or tags |
 
 ## Project Decisions for AI-Assisted Contributions

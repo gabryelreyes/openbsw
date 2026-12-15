@@ -47,6 +47,9 @@ jobs:
   format:
     uses: ./.github/workflows/format.yml
 
+  port-check:
+    uses: ./.github/workflows/port-check.yml
+
   puncover:
     uses: ./.github/workflows/puncover_tool.yml
 
@@ -73,6 +76,7 @@ jobs:
       - copyright
       - doxygen
       - format
+      - port-check
       - puncover
       - python-unit-tests
       - pytest-posix
