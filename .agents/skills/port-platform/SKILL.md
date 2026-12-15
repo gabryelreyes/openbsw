@@ -1,3 +1,8 @@
+---
+name: port-platform
+description: Port Eclipse OpenBSW to a new MCU, chip family or board. Scaffolds the MCU port (platforms/<mcu>) and the board port (executables/referenceApp/platforms/<board>), guides the developer step by step through the porting guide, and checks which steps are done. Use whenever someone wants to add or bring up a new microcontroller, SoC, evaluation board or custom ECU, add a BSP, asks what is missing or what to do next in a port, or wants a port verified, even if they never say "port".
+---
+
 <!--
  *******************************************************************************
   Copyright (c) 2026 Accenture
@@ -9,11 +14,6 @@
   SPDX-License-Identifier: Apache-2.0
  *******************************************************************************
 -->
-
----
-name: port-platform
-description: Port Eclipse OpenBSW to a new MCU, chip family or board. Scaffolds the MCU port (platforms/<mcu>) and the board port (executables/referenceApp/platforms/<board>), guides the developer step by step through the porting guide, and checks which steps are done. Use whenever someone wants to add or bring up a new microcontroller, SoC, evaluation board or custom ECU, add a BSP, asks what is missing or what to do next in a port, or wants a port verified, even if they never say "port".
----
 
 # Port OpenBSW to a New Platform
 
